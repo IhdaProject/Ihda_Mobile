@@ -23,9 +23,6 @@ dependencies:
   # Local persistence
   shared_preferences: ^2.2.3
 
-  # Home Screen Widgets
-  home_widget: ^0.7.0
-
   # Opening external maps/links (Yo'nalish button, external resources)
   url_launcher: ^6.3.0
 

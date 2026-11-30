@@ -14,12 +14,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    packaging {
-        jniLibs {
-            useLegacyPackaging = false
-        }
-    }
-
     defaultConfig {
         applicationId = "uz.ihda.mobile"
         minSdk = flutter.minSdkVersion
