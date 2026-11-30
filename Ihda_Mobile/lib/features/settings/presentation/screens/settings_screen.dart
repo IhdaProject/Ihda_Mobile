@@ -165,9 +165,9 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   static void _showFontSizePicker(BuildContext context, WidgetRef ref, AppSettings settings) {
-    showModalBottomSheet(
+    showBlurredBottomSheet(
       context: context,
-      builder: (context) => SafeArea(
+      child: SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -208,62 +208,51 @@ class SettingsScreen extends ConsumerWidget {
       ('DM Sans', 'DM Sans (Geometrik va toza)'),
       ('Roboto', 'Roboto (Standart)'),
     ];
-    showModalBottomSheet(
+    showBlurredBottomSheet(
       context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (context) => SafeArea(
-        child: DraggableScrollableSheet(
-          initialChildSize: 0.7,
-          minChildSize: 0.5,
-          maxChildSize: 0.9,
-          expand: false,
-          builder: (context, scrollController) => Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                child: Text('Zamonaviy va turlicha shriftlarni tanlang', style: Theme.of(context).textTheme.titleLarge),
-              ),
-              Expanded(
-                child: ListView(
-                  controller: scrollController,
-                  children: [
-                    for (final (fontKey, fontLabel) in fonts)
-                      RadioListTile<String>(
-                        value: fontKey,
-                        groupValue: settings.fontFamily,
-                        activeColor: Theme.of(context).colorScheme.primary,
-                        title: Text(
-                          fontLabel,
-                          style: GoogleFonts.getFont(
-                            fontKey,
-                            textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                          ),
+      child: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Text('Zamonaviy va turlicha shriftlarni tanlang', style: Theme.of(context).textTheme.titleLarge),
+            ),
+            Expanded(
+              child: ListView(
+                children: [
+                  for (final (fontKey, fontLabel) in fonts)
+                    RadioListTile<String>(
+                      value: fontKey,
+                      groupValue: settings.fontFamily,
+                      activeColor: Theme.of(context).colorScheme.primary,
+                      title: Text(
+                        fontLabel,
+                        style: GoogleFonts.getFont(
+                          fontKey,
+                          textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                         ),
-                        onChanged: (v) {
-                          if (v != null) {
-                            ref.read(settingsControllerProvider.notifier).setFontFamily(v);
-                          }
-                          Navigator.of(context).pop();
-                        },
                       ),
-                  ],
-                ),
+                      onChanged: (v) {
+                        if (v != null) {
+                          ref.read(settingsControllerProvider.notifier).setFontFamily(v);
+                        }
+                        Navigator.of(context).pop();
+                      },
+                    ),
+                ],
               ),
-              const SizedBox(height: AppSpacing.sm),
-            ],
-          ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
         ),
       ),
     );
   }
 
   static void _showLanguagePicker(BuildContext context, WidgetRef ref, AppSettings settings) {
-    showModalBottomSheet(
+    showBlurredBottomSheet(
       context: context,
-      builder: (context) => SafeArea(
+      child: SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -292,9 +281,9 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   static void _showMethodPicker(BuildContext context, WidgetRef ref, AppSettings settings) {
-    showModalBottomSheet(
+    showBlurredBottomSheet(
       context: context,
-      builder: (context) => SafeArea(
+      child: SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -323,9 +312,9 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   static void _showAsrPicker(BuildContext context, WidgetRef ref, AppSettings settings) {
-    showModalBottomSheet(
+    showBlurredBottomSheet(
       context: context,
-      builder: (context) => SafeArea(
+      child: SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

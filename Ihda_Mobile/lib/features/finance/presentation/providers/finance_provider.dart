@@ -51,24 +51,13 @@ class FinanceState {
   double get target30Discretionary => totalIncome * 0.30;
   double get target20Savings => totalIncome * 0.20;
 
-  /// Title suggestions derived from past transactions + default popular items
+  /// Title suggestions derived strictly from past recorded user transactions on this device
   List<String> get titleSuggestions {
-    final pastTitles = transactions.map((t) => t.title.trim()).toSet();
-    const defaults = [
-      'Supermarket',
-      'Taksi (Yandex Go)',
-      'Uy ijara to\'lovi',
-      'Kommunal to\'lovlar',
-      'Oylik maosh',
-      'Frilans daromadi',
-      'Kofe va tushlik',
-      'Kiyim-kechak',
-      'Bozor xaridi',
-    ];
-    for (final d in defaults) {
-      pastTitles.add(d);
-    }
-    return pastTitles.toList();
+    return transactions
+        .map((t) => t.title.trim())
+        .where((t) => t.isNotEmpty)
+        .toSet()
+        .toList();
   }
 
   FinanceState copyWith({
@@ -91,8 +80,8 @@ class FinanceNotifier extends StateNotifier<FinanceState> {
     _loadFromPrefs();
   }
 
-  static const String _keyTransactions = 'finance_transactions_list_v2';
-  static const String _keyPendingSync = 'finance_pending_sync_v2';
+  static const String _keyTransactions = 'finance_transactions_list_v3';
+  static const String _keyPendingSync = 'finance_pending_sync_v3';
 
   void _loadFromPrefs() {
     final txStringList = _prefs.getStringList(_keyTransactions);
@@ -104,50 +93,8 @@ class FinanceNotifier extends StateNotifier<FinanceState> {
           .map((s) => TransactionItem.fromJson(jsonDecode(s)))
           .toList();
     } else {
-      // Default initial realistic dataset
-      txs = [
-        TransactionItem(
-          id: '1',
-          title: 'Oylik Maosh (Asosiy)',
-          amount: 12000000,
-          category: ExpenseCategory.salary,
-          date: DateTime.now().subtract(const Duration(days: 5)),
-          isExpense: false,
-        ),
-        TransactionItem(
-          id: '2',
-          title: 'Supermarket xaridi',
-          amount: 450000,
-          category: ExpenseCategory.food,
-          date: DateTime.now().subtract(const Duration(hours: 3)),
-          isExpense: true,
-        ),
-        TransactionItem(
-          id: '3',
-          title: 'Uy ijara to\'lovi',
-          amount: 3500000,
-          category: ExpenseCategory.housing,
-          date: DateTime.now().subtract(const Duration(days: 1)),
-          isExpense: true,
-        ),
-        TransactionItem(
-          id: '4',
-          title: 'Taksi (Yandex Go)',
-          amount: 35000,
-          category: ExpenseCategory.taxi,
-          date: DateTime.now().subtract(const Duration(days: 2)),
-          isExpense: true,
-        ),
-        TransactionItem(
-          id: '5',
-          title: 'Qo\'shimcha Frilans loyihasi',
-          amount: 2500000,
-          category: ExpenseCategory.freelance,
-          date: DateTime.now().subtract(const Duration(days: 3)),
-          isExpense: false,
-        ),
-      ];
-      _saveTransactions(txs, pendingSync: false);
+      // First install or empty dataset: start completely clean!
+      txs = [];
     }
 
     state = FinanceState(

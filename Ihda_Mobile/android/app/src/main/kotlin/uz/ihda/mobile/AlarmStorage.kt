@@ -12,6 +12,7 @@ data class ScheduledAlarm(
     val scheduledTimeMs: Long,
     val soundKey: String,
     val customAudioPath: String?,
+    val vibrate: Boolean = true,
     val targetRoute: String,
     val payload: String
 ) {
@@ -23,6 +24,7 @@ data class ScheduledAlarm(
             put("scheduledTimeMs", scheduledTimeMs)
             put("soundKey", soundKey)
             put("customAudioPath", customAudioPath ?: "")
+            put("vibrate", vibrate)
             put("targetRoute", targetRoute)
             put("payload", payload)
         }
@@ -37,6 +39,7 @@ data class ScheduledAlarm(
                 scheduledTimeMs = json.getLong("scheduledTimeMs"),
                 soundKey = json.optString("soundKey", "default"),
                 customAudioPath = json.optString("customAudioPath", "").ifEmpty { null },
+                vibrate = json.optBoolean("vibrate", true),
                 targetRoute = json.optString("targetRoute", "/"),
                 payload = json.optString("payload", "")
             )

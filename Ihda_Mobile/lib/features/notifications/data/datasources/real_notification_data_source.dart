@@ -180,6 +180,7 @@ class RealNotificationDataSource implements NotificationDataSource {
     required DateTime scheduledTime,
     required NotificationSoundType soundType,
     String? customAudioPath,
+    bool vibrate = true,
     String targetRoute = '/',
     String payload = '',
   }) async {
@@ -196,6 +197,7 @@ class RealNotificationDataSource implements NotificationDataSource {
           'scheduledTimeMs': scheduledTime.millisecondsSinceEpoch,
           'soundKey': soundType.key,
           'customAudioPath': customAudioPath,
+          'vibrate': vibrate,
           'targetRoute': targetRoute,
           'payload': payload,
         });
@@ -259,6 +261,7 @@ class RealNotificationDataSource implements NotificationDataSource {
     required String body,
     required NotificationSoundType soundType,
     String? customAudioPath,
+    bool vibrate = true,
     String targetRoute = '/',
     String payload = '',
   }) async {
@@ -271,6 +274,7 @@ class RealNotificationDataSource implements NotificationDataSource {
           'body': body,
           'soundKey': soundType.key,
           'customAudioPath': customAudioPath,
+          'vibrate': vibrate,
           'targetRoute': targetRoute,
           'payload': payload,
         });
@@ -291,28 +295,6 @@ class RealNotificationDataSource implements NotificationDataSource {
     }
   }
 
-  @override
-  Future<void> schedule10SecondTestNotification({
-    required String title,
-    required String body,
-    required NotificationSoundType soundType,
-    String? customAudioPath,
-    String targetRoute = '/',
-    String payload = '',
-  }) async {
-    final scheduledTime = DateTime.now().add(const Duration(seconds: 10));
-    await schedulePrayerNotification(
-      id: 998,
-      title: title,
-      body: body,
-      scheduledTime: scheduledTime,
-      soundType: soundType,
-      customAudioPath: customAudioPath,
-      targetRoute: targetRoute,
-      payload: payload,
-    );
-  }
-
   Future<DarwinNotificationDetails> _buildDarwinDetails(
     NotificationSoundType soundType,
     String? customAudioPath,
@@ -323,9 +305,6 @@ class RealNotificationDataSource implements NotificationDataSource {
     switch (soundType) {
       case NotificationSoundType.azaan:
         soundFile = 'azan.caf';
-        break;
-      case NotificationSoundType.shortChime:
-        soundFile = 'short_chime.wav';
         break;
       case NotificationSoundType.customDevice:
         if (customAudioPath != null && customAudioPath.isNotEmpty) {

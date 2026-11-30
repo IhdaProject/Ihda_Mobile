@@ -728,24 +728,14 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                          Row(
-                                            children: [
-                                              Expanded(
-                                                child: Text(
-                                                  t.title,
-                                                  style: const TextStyle(
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                      fontSize: 14),
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                ),
-                                              ),
-                                              Icon(Icons.edit_outlined,
-                                                  size: 14,
-                                                  color: Colors.grey
-                                                      .withOpacity(0.7)),
-                                            ],
+                                          Text(
+                                            t.title,
+                                            style: const TextStyle(
+                                                fontWeight:
+                                                    FontWeight.bold,
+                                                fontSize: 14),
+                                            overflow:
+                                                TextOverflow.ellipsis,
                                           ),
                                           const SizedBox(height: 2),
                                           Text(

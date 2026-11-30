@@ -106,6 +106,7 @@ final notificationSchedulerProvider = FutureProvider<void>((ref) async {
                 scheduledTime: scheduledTime,
                 soundType: config.sound,
                 customAudioPath: config.customAudioName,
+                vibrate: config.vibrate,
                 targetRoute: config.targetRoute,
                 payload: '{"prayerId":"$configId","type":"main_prayer"}',
               );
@@ -144,6 +145,7 @@ final notificationSchedulerProvider = FutureProvider<void>((ref) async {
                   scheduledTime: ishraqTime,
                   soundType: ishraqConfig.sound,
                   customAudioPath: ishraqConfig.customAudioName,
+                  vibrate: ishraqConfig.vibrate,
                   targetRoute: ishraqConfig.targetRoute,
                   payload: '{"prayerId":"ishraq","type":"nafl_prayer"}',
                 );
@@ -178,6 +180,7 @@ final notificationSchedulerProvider = FutureProvider<void>((ref) async {
                   scheduledTime: duhaTime,
                   soundType: duhaConfig.sound,
                   customAudioPath: duhaConfig.customAudioName,
+                  vibrate: duhaConfig.vibrate,
                   targetRoute: duhaConfig.targetRoute,
                   payload: '{"prayerId":"duha","type":"nafl_prayer"}',
                 );
@@ -221,6 +224,7 @@ final notificationSchedulerProvider = FutureProvider<void>((ref) async {
                   scheduledTime: tahajjudTime,
                   soundType: tahajjudConfig.sound,
                   customAudioPath: tahajjudConfig.customAudioName,
+                  vibrate: tahajjudConfig.vibrate,
                   targetRoute: tahajjudConfig.targetRoute,
                   payload: '{"prayerId":"tahajjud","type":"nafl_prayer"}',
                 );

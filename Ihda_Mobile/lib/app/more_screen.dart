@@ -7,6 +7,7 @@ import '../core/constants/app_services.dart';
 import '../core/localization/localization_provider.dart';
 import '../shared/widgets/design_background.dart';
 import 'providers/services_provider.dart';
+import 'theme/app_colors.dart';
 import 'theme/app_spacing.dart';
 
 class MoreScreen extends ConsumerStatefulWidget {
@@ -23,7 +24,9 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
   Widget build(BuildContext context) {
     final servicesState = ref.watch(servicesControllerProvider);
     final servicesNotifier = ref.read(servicesControllerProvider.notifier);
-    final orderedServices = servicesNotifier.getOrderedServices();
+
+    final activeServices = servicesNotifier.getOrderedServices(includeDisabled: false);
+    final disabledServices = servicesNotifier.getDisabledServices();
 
     final fontScale = MediaQuery.textScalerOf(context).scale(1.0);
     final crossAxisCount = servicesState.columnCount; // 3 or 4
@@ -33,166 +36,204 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
 
     return Scaffold(
       body: DesignBackground(
-        child: GestureDetector(
-          behavior: HitTestBehavior.translucent,
-          onTap: () {
-            if (_isEditMode) {
-              setState(() => _isEditMode = false);
-            }
-          },
-          child: SafeArea(
-            child: Column(
-              children: [
-                // Header & Column Selector (No edit button as requested)
+        child: SafeArea(
+          child: Column(
+            children: [
+              // Header Row: Title + Pencil / Save Action Button (Requirement 4)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.md,
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                ),
+                key: const ValueKey('more_header'),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'more'.tr(ref),
+                        style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                              color: Theme.of(context).colorScheme.primary,
+                              fontWeight: FontWeight.w800,
+                            ),
+                      ),
+                    ),
+                    // Pencil / Save Icon Button
+                    IconButton(
+                      icon: Icon(
+                        _isEditMode ? Icons.check_circle_rounded : Icons.edit_rounded,
+                        color: AppColors.primary,
+                        size: 26,
+                      ),
+                      tooltip: _isEditMode ? 'Saqlash' : 'Tahrirlash',
+                      onPressed: () {
+                        setState(() {
+                          _isEditMode = !_isEditMode;
+                        });
+                      },
+                    ),
+                  ],
+                ),
+              ),
+
+              // Edit Mode Toolbar (Column count switcher 3/4 + Instructions)
+              if (_isEditMode)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.md, AppSpacing.md, AppSpacing.sm),
-                  key: const ValueKey('more_header'),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'more'.tr(ref),
-                          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                color: Theme.of(context).colorScheme.primary,
-                                fontWeight: FontWeight.w800,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: 4,
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.grid_view_rounded,
+                          size: 18,
+                          color: AppColors.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        const Expanded(
+                          child: Text(
+                            'Ustunlar soni:',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                        // 3 / 4 Column selector
+                        Container(
+                          padding: const EdgeInsets.all(2),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Row(
+                            children: [
+                              _ColumnCountButton(
+                                count: 3,
+                                isSelected: crossAxisCount == 3,
+                                onTap: () => servicesNotifier.setColumnCount(3),
                               ),
+                              _ColumnCountButton(
+                                count: 4,
+                                isSelected: crossAxisCount == 4,
+                                onTap: () => servicesNotifier.setColumnCount(4),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      // Column selector (3 or 4)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          children: [
-                            _ColumnCountButton(
-                              count: 3,
-                              isSelected: crossAxisCount == 3,
-                              onTap: () => servicesNotifier.setColumnCount(3),
-                            ),
-                            _ColumnCountButton(
-                              count: 4,
-                              isSelected: crossAxisCount == 4,
-                              onTap: () => servicesNotifier.setColumnCount(4),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
 
-                if (_isEditMode)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 4),
-                    child: Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary.withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(12),
+              // Active Mini-apps Grid
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  children: [
+                    GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: crossAxisCount,
+                        mainAxisSpacing: AppSpacing.md,
+                        crossAxisSpacing: AppSpacing.md,
+                        childAspectRatio: gridRatio,
                       ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.touch_app_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
-                          const SizedBox(width: 8),
-                          const Expanded(
-                            child: Text(
-                              'Tahrir rejimi: Ilovani bosib turib suring. Saqlash uchun bo\'sh joyga bosing.',
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                      itemCount: activeServices.length,
+                      itemBuilder: (context, index) {
+                        final item = activeServices[index];
+
+                        if (!_isEditMode) {
+                          return GestureDetector(
+                            key: ValueKey(item.id),
+                            onTap: () => item.onTap(context, ref),
+                            onLongPress: () => setState(() => _isEditMode = true),
+                            child: _ServiceTile(
+                              item: item,
+                              isEditMode: false,
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                          );
+                        }
 
-                // Grid Content Area with Drag and Drop Support
-                Expanded(
-                  child: GridView.builder(
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: crossAxisCount,
-                      mainAxisSpacing: AppSpacing.md,
-                      crossAxisSpacing: AppSpacing.md,
-                      childAspectRatio: gridRatio,
-                    ),
-                    itemCount: orderedServices.length,
-                    itemBuilder: (context, index) {
-                      final item = orderedServices[index];
-                      final tile = _ServiceTile(
-                        item: item,
-                        isEditMode: _isEditMode,
-                      );
-
-                      if (!_isEditMode) {
-                        return GestureDetector(
-                          key: ValueKey(item.id),
-                          onTap: () => item.onTap(context, ref),
-                          onLongPress: () => setState(() => _isEditMode = true),
-                          child: tile,
-                        );
-                      }
-
-                      // In Edit Mode: Draggable & DragTarget for Samsung/iPhone style arrangement
-                      return LongPressDraggable<String>(
-                        data: item.id,
-                        feedback: Material(
-                          color: Colors.transparent,
-                          child: Opacity(
-                            opacity: 0.85,
-                            child: SizedBox(
-                              width: 90,
-                              height: 90,
-                              child: tile,
-                            ),
-                          ),
-                        ),
-                        childWhenDragging: Opacity(
-                          opacity: 0.3,
-                          child: tile,
-                        ),
-                        child: DragTarget<String>(
-                          onWillAccept: (incomingId) => incomingId != item.id,
+                        // In Edit Mode: DragTarget + LongPressDraggable / Draggable for swapping items
+                        return DragTarget<String>(
+                          onWillAccept: (incomingId) =>
+                              incomingId != null && incomingId != item.id,
                           onAccept: (incomingId) {
-                            final oldIndex = orderedServices.indexWhere((s) => s.id == incomingId);
-                            final newIndex = index;
-                            if (oldIndex != -1) {
-                              servicesNotifier.reorder(oldIndex, newIndex);
-                            }
+                            servicesNotifier.swapItems(incomingId, item.id);
                           },
                           builder: (context, candidateData, rejectedData) {
-                            return GestureDetector(
-                              onTap: () {}, // Prevent background tap when tapping tile in edit mode
-                              onLongPress: () {},
+                            return LongPressDraggable<String>(
+                              data: item.id,
+                              feedback: Material(
+                                color: Colors.transparent,
+                                child: Opacity(
+                                  opacity: 0.85,
+                                  child: SizedBox(
+                                    width: 80,
+                                    height: 80,
+                                    child: _ServiceTile(
+                                      item: item,
+                                      isEditMode: true,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              childWhenDragging: Opacity(
+                                opacity: 0.25,
+                                child: _ServiceTile(
+                                  item: item,
+                                  isEditMode: true,
+                                ),
+                              ),
                               child: Container(
                                 decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(18),
+                                  borderRadius: BorderRadius.circular(16),
                                   border: candidateData.isNotEmpty
-                                      ? Border.all(color: Theme.of(context).colorScheme.primary, width: 2)
+                                      ? Border.all(
+                                          color: AppColors.primary,
+                                          width: 2,
+                                        )
                                       : null,
                                 ),
                                 child: Stack(
                                   clipBehavior: Clip.none,
                                   children: [
-                                    Positioned.fill(child: tile),
+                                    _ServiceTile(
+                                      item: item,
+                                      isEditMode: true,
+                                    ),
+                                    // Disable / Hide button (Eye off icon)
                                     Positioned(
-                                      top: 4,
-                                      right: 4,
-                                      child: Container(
-                                        padding: const EdgeInsets.all(4),
-                                        decoration: BoxDecoration(
-                                          color: Theme.of(context).colorScheme.primary,
-                                          shape: BoxShape.circle,
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: Colors.black.withOpacity(0.2),
-                                              blurRadius: 4,
-                                            ),
-                                          ],
+                                      top: -4,
+                                      right: -4,
+                                      child: InkWell(
+                                        onTap: () => servicesNotifier.toggleDisabled(item.id),
+                                        child: Container(
+                                          padding: const EdgeInsets.all(4),
+                                          decoration: const BoxDecoration(
+                                            color: Colors.redAccent,
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: const Icon(
+                                            Icons.visibility_off_rounded,
+                                            size: 14,
+                                            color: Colors.white,
+                                          ),
                                         ),
-                                        child: const Icon(Icons.open_with_rounded, size: 12, color: Colors.white),
                                       ),
                                     ),
                                   ],
@@ -200,13 +241,77 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
                               ),
                             );
                           },
+                        );
+                      },
+                    ),
+
+                    // Disabled / Hidden Services Section (ONLY in Edit Mode if any are disabled)
+                    if (_isEditMode && disabledServices.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.lg),
+                      const Divider(),
+                      const SizedBox(height: 8),
+                      const Padding(
+                        padding: EdgeInsets.only(left: 4, bottom: 8),
+                        child: Text(
+                          'Yashirilgan ilovalar (Qayta yoqish uchun bosing):',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.grey,
+                          ),
                         ),
-                      );
-                    },
-                  ),
+                      ),
+                      GridView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: crossAxisCount,
+                          mainAxisSpacing: AppSpacing.md,
+                          crossAxisSpacing: AppSpacing.md,
+                          childAspectRatio: gridRatio,
+                        ),
+                        itemCount: disabledServices.length,
+                        itemBuilder: (context, index) {
+                          final item = disabledServices[index];
+                          return Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Opacity(
+                                opacity: 0.5,
+                                child: _ServiceTile(
+                                  item: item,
+                                  isEditMode: false,
+                                ),
+                              ),
+                              // Enable button (Add/Visibility icon)
+                              Positioned(
+                                top: -4,
+                                right: -4,
+                                child: InkWell(
+                                  onTap: () => servicesNotifier.toggleDisabled(item.id),
+                                  child: Container(
+                                    padding: const EdgeInsets.all(4),
+                                    decoration: const BoxDecoration(
+                                      color: Colors.green,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(
+                                      Icons.add_rounded,
+                                      size: 14,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    ],
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -219,24 +324,28 @@ class _ColumnCountButton extends StatelessWidget {
   final bool isSelected;
   final VoidCallback onTap;
 
-  const _ColumnCountButton({required this.count, required this.isSelected, required this.onTap});
+  const _ColumnCountButton({
+    required this.count,
+    required this.isSelected,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
-          color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
+          color: isSelected ? AppColors.primary : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
         ),
         child: Text(
           '$count',
           style: TextStyle(
             fontWeight: FontWeight.bold,
-            fontSize: 13,
-            color: isSelected ? Colors.white : Theme.of(context).colorScheme.primary,
+            fontSize: 12,
+            color: isSelected ? Colors.white : AppColors.primary,
           ),
         ),
       ),
@@ -248,7 +357,10 @@ class _ServiceTile extends ConsumerWidget {
   final ServiceItem item;
   final bool isEditMode;
 
-  const _ServiceTile({required this.item, required this.isEditMode});
+  const _ServiceTile({
+    required this.item,
+    required this.isEditMode,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -259,34 +371,38 @@ class _ServiceTile extends ConsumerWidget {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Container(
-              width: boxSize,
-              height: boxSize,
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary.withOpacity(isEditMode ? 0.2 : 0.12),
-                borderRadius: BorderRadius.circular(16),
-                border: isEditMode
-                    ? Border.all(color: Theme.of(context).colorScheme.primary.withOpacity(0.6), width: 1.5)
-                    : null,
-              ),
-              child: Icon(
-                item.icon,
-                color: Theme.of(context).colorScheme.primary,
-                size: iconSize,
-              ),
-            ),
-          ],
+        Container(
+          width: boxSize,
+          height: boxSize,
+          decoration: BoxDecoration(
+            color: Theme.of(context)
+                .colorScheme
+                .primary
+                .withOpacity(isEditMode ? 0.2 : 0.12),
+            borderRadius: BorderRadius.circular(16),
+            border: isEditMode
+                ? Border.all(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withOpacity(0.6),
+                    width: 1.5,
+                  )
+                : null,
+          ),
+          child: Icon(
+            item.icon,
+            color: Theme.of(context).colorScheme.primary,
+            size: iconSize,
+          ),
         ),
         const SizedBox(height: 6),
         Text(
           item.getLabel(ref),
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            fontWeight: FontWeight.w600,
-            fontSize: 11.5,
-          ),
+                fontWeight: FontWeight.w600,
+                fontSize: 11.5,
+              ),
           textAlign: TextAlign.center,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,

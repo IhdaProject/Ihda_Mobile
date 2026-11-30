@@ -37,6 +37,7 @@ class BootReceiver : BroadcastReceiver() {
             putExtra("body", alarm.body)
             putExtra("soundKey", alarm.soundKey)
             putExtra("customAudioPath", alarm.customAudioPath)
+            putExtra("vibrate", alarm.vibrate)
             putExtra("targetRoute", alarm.targetRoute)
             putExtra("payload", alarm.payload)
         }

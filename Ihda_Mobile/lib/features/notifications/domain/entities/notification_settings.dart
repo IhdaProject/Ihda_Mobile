@@ -1,7 +1,6 @@
 enum NotificationSoundType {
   defaultSound,
   azaan,
-  shortChime,
   silent,
   customDevice,
 }
@@ -12,9 +11,7 @@ extension NotificationSoundTypeX on NotificationSoundType {
       case NotificationSoundType.defaultSound:
         return 'Standart tovush';
       case NotificationSoundType.azaan:
-        return 'Azon ovozi';
-      case NotificationSoundType.shortChime:
-        return 'Qisqa tovush';
+        return 'Signal';
       case NotificationSoundType.silent:
         return 'Ovozsiz';
       case NotificationSoundType.customDevice:
@@ -28,8 +25,6 @@ extension NotificationSoundTypeX on NotificationSoundType {
         return 'default';
       case NotificationSoundType.azaan:
         return 'azan';
-      case NotificationSoundType.shortChime:
-        return 'short_chime';
       case NotificationSoundType.silent:
         return 'silent';
       case NotificationSoundType.customDevice:
@@ -41,12 +36,12 @@ extension NotificationSoundTypeX on NotificationSoundType {
     switch (key) {
       case 'azan':
         return NotificationSoundType.azaan;
-      case 'short_chime':
-        return NotificationSoundType.shortChime;
       case 'silent':
         return NotificationSoundType.silent;
       case 'custom':
         return NotificationSoundType.customDevice;
+      case 'short_chime':
+        return NotificationSoundType.azaan;
       case 'default':
       default:
         return NotificationSoundType.defaultSound;
@@ -61,6 +56,7 @@ class PrayerNotificationConfig {
   final NotificationSoundType sound;
   final String? customAudioName;
   final int offsetSeconds; // exact offset in seconds (e.g., -120, 0, +30)
+  final bool vibrate;
   final String? titleTemplate; // e.g. "{prayerName} vaqti kirdi"
   final String? bodyTemplate; // e.g. "Hozir {prayerName} vaqti kirdi. Soat {time}"
   final String targetRoute;
@@ -72,6 +68,7 @@ class PrayerNotificationConfig {
     this.sound = NotificationSoundType.defaultSound,
     this.customAudioName,
     this.offsetSeconds = 0,
+    this.vibrate = true,
     this.titleTemplate,
     this.bodyTemplate,
     this.targetRoute = '/',
@@ -83,7 +80,8 @@ class PrayerNotificationConfig {
     if (sound == NotificationSoundType.customDevice &&
         customAudioName != null &&
         customAudioName!.isNotEmpty) {
-      return customAudioName!;
+      final fileName = customAudioName!.split('/').last;
+      return fileName;
     }
     return sound.label;
   }
@@ -121,6 +119,7 @@ class PrayerNotificationConfig {
     String? customAudioName,
     int? offsetSeconds,
     int? offsetMinutes,
+    bool? vibrate,
     String? titleTemplate,
     String? bodyTemplate,
     String? targetRoute,
@@ -132,6 +131,7 @@ class PrayerNotificationConfig {
       sound: sound ?? this.sound,
       customAudioName: customAudioName ?? this.customAudioName,
       offsetSeconds: offsetSeconds ?? (offsetMinutes != null ? offsetMinutes * 60 : this.offsetSeconds),
+      vibrate: vibrate ?? this.vibrate,
       titleTemplate: titleTemplate ?? this.titleTemplate,
       bodyTemplate: bodyTemplate ?? this.bodyTemplate,
       targetRoute: targetRoute ?? this.targetRoute,
@@ -149,17 +149,17 @@ class DetailedNotificationSettings {
   const DetailedNotificationSettings({
     this.globalEnabled = true,
     this.mainPrayers = const [
-      PrayerNotificationConfig(id: 'fajr', name: 'Bomdod', enabled: true, sound: NotificationSoundType.azaan),
-      PrayerNotificationConfig(id: 'sunrise', name: 'Quyosh', enabled: true, sound: NotificationSoundType.defaultSound),
-      PrayerNotificationConfig(id: 'dhuhr', name: 'Peshshin', enabled: true, sound: NotificationSoundType.azaan),
-      PrayerNotificationConfig(id: 'asr', name: 'Asr', enabled: true, sound: NotificationSoundType.azaan),
-      PrayerNotificationConfig(id: 'maghrib', name: 'Shom', enabled: true, sound: NotificationSoundType.azaan),
-      PrayerNotificationConfig(id: 'isha', name: 'Xufton', enabled: true, sound: NotificationSoundType.azaan),
+      PrayerNotificationConfig(id: 'fajr', name: 'Bomdod', enabled: true, sound: NotificationSoundType.azaan, vibrate: true),
+      PrayerNotificationConfig(id: 'sunrise', name: 'Quyosh', enabled: true, sound: NotificationSoundType.defaultSound, vibrate: true),
+      PrayerNotificationConfig(id: 'dhuhr', name: 'Peshshin', enabled: true, sound: NotificationSoundType.azaan, vibrate: true),
+      PrayerNotificationConfig(id: 'asr', name: 'Asr', enabled: true, sound: NotificationSoundType.azaan, vibrate: true),
+      PrayerNotificationConfig(id: 'maghrib', name: 'Shom', enabled: true, sound: NotificationSoundType.azaan, vibrate: true),
+      PrayerNotificationConfig(id: 'isha', name: 'Xufton', enabled: true, sound: NotificationSoundType.azaan, vibrate: true),
     ],
     this.naflPrayers = const [
-      PrayerNotificationConfig(id: 'ishraq', name: 'Ishroq', enabled: true, sound: NotificationSoundType.defaultSound),
-      PrayerNotificationConfig(id: 'duha', name: 'Zuho', enabled: true, sound: NotificationSoundType.defaultSound),
-      PrayerNotificationConfig(id: 'tahajjud', name: 'Tahajjud', enabled: true, sound: NotificationSoundType.defaultSound),
+      PrayerNotificationConfig(id: 'ishraq', name: 'Ishroq', enabled: true, sound: NotificationSoundType.defaultSound, vibrate: true),
+      PrayerNotificationConfig(id: 'duha', name: 'Zuho', enabled: true, sound: NotificationSoundType.defaultSound, vibrate: true),
+      PrayerNotificationConfig(id: 'tahajjud', name: 'Tahajjud', enabled: true, sound: NotificationSoundType.defaultSound, vibrate: true),
     ],
     this.appNewsEnabled = true,
     this.communityPostsEnabled = true,

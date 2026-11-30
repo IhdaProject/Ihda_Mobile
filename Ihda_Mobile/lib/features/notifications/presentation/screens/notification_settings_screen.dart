@@ -1,13 +1,14 @@
 import 'dart:io';
-import 'package:path_provider/path_provider.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_radius.dart';
 import '../../../../app/theme/app_spacing.dart';
-import '../../../../shared/widgets/app_toast.dart';
+import '../../../../shared/widgets/blurred_bottom_sheet.dart';
 import '../../../../shared/widgets/design_background.dart';
 import '../../domain/entities/notification_settings.dart';
 import '../providers/notification_providers.dart';
@@ -24,7 +25,6 @@ class NotificationSettingsScreen extends ConsumerStatefulWidget {
 class _NotificationSettingsScreenState
     extends ConsumerState<NotificationSettingsScreen> {
   bool _hasPermission = false;
-  bool _checkingPermission = true;
 
   @override
   void initState() {
@@ -38,241 +38,105 @@ class _NotificationSettingsScreenState
     if (mounted) {
       setState(() {
         _hasPermission = granted;
-        _checkingPermission = false;
       });
     }
   }
 
-  Future<void> _requestPermission() async {
+  Future<bool> _ensurePermission() async {
     final ds = ref.read(notificationDataSourceProvider);
-    final granted = await ds.requestPermissions();
-    if (granted) {
-      try {
-        await rescheduleAllReminders(ref);
-      } catch (error) {
-        if (mounted) showAppToast(context, 'Eslatmalar rejalashtirilmadi: $error', icon: Icons.error_outline);
+    final granted = await ds.hasPermissions();
+    if (!granted) {
+      final reqGranted = await ds.requestPermissions();
+      if (mounted) {
+        setState(() {
+          _hasPermission = reqGranted;
+        });
       }
+      return reqGranted;
     }
-    if (mounted) {
-      setState(() {
-        _hasPermission = granted;
-      });
-      if (granted) {
-        showAppToast(
-          context,
-          'Bildirishnomalarga ruxsat berildi! ✅',
-          icon: Icons.check_circle_rounded,
-        );
-      } else {
-        showAppToast(
-          context,
-          'Sozlamalar bo\'limidan bildirishnomalarga ruxsat bering',
-          icon: Icons.warning_amber_rounded,
-        );
-      }
-    }
+    return true;
   }
 
   Future<void> _pickCustomAudioFile(
       PrayerNotificationConfig prayer, bool isMainPrayer) async {
     try {
       final result = await FilePicker.platform.pickFiles(
-        type: FileType.audio,
+        type: FileType.custom,
+        allowedExtensions: ['mp3', 'm4a', 'wav', 'ogg', 'aac', 'flac'],
         allowMultiple: false,
       );
 
-      if (result != null && result.files.single.path != null) {
-        final source = File(result.files.single.path!);
-        final root = await getApplicationSupportDirectory();
-        final directory = Directory('${root.path}/notification_audio');
-        await directory.create(recursive: true);
-        final filePath =
-            '${directory.path}/${DateTime.now().microsecondsSinceEpoch}_${result.files.single.name}';
-        await source.copy(filePath);
-        final fileName = result.files.single.name;
+      if (result != null && result.files.isNotEmpty) {
+        final file = result.files.first;
+        String? savedPath;
 
-        final notifier =
-            ref.read(detailedNotificationSettingsProvider.notifier);
-        if (isMainPrayer) {
-          notifier.setMainPrayerSound(
-            prayer.id,
-            NotificationSoundType.customDevice,
-            customAudioName: filePath,
-          );
-        } else {
-          notifier.setNaflPrayerSound(
-            prayer.id,
-            NotificationSoundType.customDevice,
-            customAudioName: filePath,
-          );
+        if (file.path != null && file.path!.isNotEmpty) {
+          final source = File(file.path!);
+          final root = await getApplicationSupportDirectory();
+          final directory = Directory('${root.path}/notification_audio');
+          await directory.create(recursive: true);
+          savedPath =
+              '${directory.path}/${DateTime.now().microsecondsSinceEpoch}_${file.name}';
+          await source.copy(savedPath);
+        } else if (file.bytes != null) {
+          final root = await getApplicationSupportDirectory();
+          final directory = Directory('${root.path}/notification_audio');
+          await directory.create(recursive: true);
+          savedPath =
+              '${directory.path}/${DateTime.now().microsecondsSinceEpoch}_${file.name}';
+          await File(savedPath).writeAsBytes(file.bytes!);
         }
 
-        if (mounted) {
-          showAppToast(
-            context,
-            'Audio fayl tanlandi: $fileName',
-            icon: Icons.audiotrack_rounded,
-          );
+        if (savedPath != null) {
+          final notifier =
+              ref.read(detailedNotificationSettingsProvider.notifier);
+          if (isMainPrayer) {
+            notifier.setMainPrayerSound(
+              prayer.id,
+              NotificationSoundType.customDevice,
+              customAudioName: savedPath,
+            );
+          } else {
+            notifier.setNaflPrayerSound(
+              prayer.id,
+              NotificationSoundType.customDevice,
+              customAudioName: savedPath,
+            );
+          }
+          await rescheduleAllReminders(ref);
         }
       }
-    } catch (e) {
-      if (mounted) {
-        showAppToast(
-          context,
-          'Fayl tanlashda xatolik yuz berdi',
-          icon: Icons.error_outline_rounded,
-        );
-      }
-    }
+    } catch (_) {}
   }
 
   Future<void> _testSound(PrayerNotificationConfig prayer) async {
+    await _ensurePermission();
     try {
       final ds = ref.read(notificationDataSourceProvider);
       final title = prayer.formatTitle(prayer.name, '12:30');
       final body = prayer.formatBody(prayer.name, '12:30');
 
       await ds.showImmediateTestNotification(
-        title: '$title (Sinov)',
+        title: title,
         body: body,
         soundType: prayer.sound,
         customAudioPath: prayer.customAudioName,
+        vibrate: prayer.vibrate,
         targetRoute: prayer.targetRoute,
         payload: '{"prayerId":"${prayer.id}","test":true}',
       );
-
-      if (mounted) {
-        showAppToast(
-          context,
-          'Sinov bildirishnomasi yuborildi! 🔔',
-          icon: Icons.notifications_active_rounded,
-        );
-      }
-    } catch (error) {
-      if (mounted)
-        showAppToast(context,
-            'Bildirishnoma yuborilmadi. Ruxsatlarni tekshiring: $error',
-            icon: Icons.error_outline);
-    }
+    } catch (_) {}
   }
 
-  Future<void> _test10SecNotification(PrayerNotificationConfig prayer) async {
-    try {
-      final ds = ref.read(notificationDataSourceProvider);
-      final title = prayer.formatTitle(prayer.name, '12:30');
-      final body = prayer.formatBody(prayer.name, '12:30');
-
-      await ds.schedule10SecondTestNotification(
-        title: '⏱️ 10-Soniyali Sinov: $title',
-        body: '$body (10 soniyadan so\'ng kelgan eslatma)',
-        soundType: prayer.sound,
-        customAudioPath: prayer.customAudioName,
-        targetRoute: prayer.targetRoute,
-        payload: '{"prayerId":"${prayer.id}","test10s":true}',
-      );
-
-      if (mounted) {
-        showAppToast(
-          context,
-          '10 soniyadan so\'ng sinov eslatmasi keladi ⏳',
-          icon: Icons.timer_rounded,
-        );
-      }
-    } catch (error) {
-      if (mounted)
-        showAppToast(context,
-            'Bildirishnoma yuborilmadi. Ruxsatlarni tekshiring: $error',
-            icon: Icons.error_outline);
-    }
-  }
-
-  Future<void> _rescheduleAll() async {
-    try {
-      await rescheduleAllReminders(ref);
-    } catch (error) {
-      if (mounted) showAppToast(context, 'Eslatmalar rejalashtirilmadi: $error', icon: Icons.error_outline);
-      return;
-    }
-    if (mounted) {
-      showAppToast(
-        context,
-        'Barcha namoz eslatmalari qayta rejalashtirildi! 🔄',
-        icon: Icons.sync_rounded,
-      );
-    }
-  }
-
-  void _showEditTemplatesDialog(
+  void _showPrayerSettingsBottomSheet(
       PrayerNotificationConfig prayer, bool isMainPrayer) {
-    final titleController =
-        TextEditingController(text: prayer.titleTemplate ?? '');
-    final bodyController =
-        TextEditingController(text: prayer.bodyTemplate ?? '');
-
-    showDialog(
+    showBlurredBottomSheet(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('${prayer.name} Matn Sozlamalari'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Mavjud o\'zgaruvchilar: {prayerName}, {time}',
-                style: TextStyle(
-                    fontSize: 12,
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: titleController,
-                decoration: const InputDecoration(
-                  labelText: 'Sarlavha (Title)',
-                  hintText: '{prayerName} kirishi (Namoz vaqti)',
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: bodyController,
-                maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'Matn (Body)',
-                  hintText: 'Hozir {prayerName} vaqti kirdi. Soat {time}',
-                ),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Bekor qilish'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final notifier =
-                  ref.read(detailedNotificationSettingsProvider.notifier);
-              if (isMainPrayer) {
-                notifier.setMainPrayerTemplates(
-                  prayer.id,
-                  titleTemplate: titleController.text.trim(),
-                  bodyTemplate: bodyController.text.trim(),
-                );
-              } else {
-                notifier.setNaflPrayerTemplates(
-                  prayer.id,
-                  titleTemplate: titleController.text.trim(),
-                  bodyTemplate: bodyController.text.trim(),
-                );
-              }
-              Navigator.of(ctx).pop();
-              showAppToast(context, 'Matn sozlamalari saqlandi ✅');
-            },
-            child: const Text('Saqlash'),
-          ),
-        ],
+      child: _PrayerConfigSheet(
+        prayer: prayer,
+        isMainPrayer: isMainPrayer,
+        onPickCustomAudio: () => _pickCustomAudioFile(prayer, isMainPrayer),
+        onTestSound: () => _testSound(prayer),
       ),
     );
   }
@@ -289,7 +153,10 @@ class _NotificationSettingsScreenState
             children: [
               // Header
               Padding(
-                padding: const EdgeInsets.all(AppSpacing.md),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: AppSpacing.xs,
+                ),
                 child: Row(
                   children: [
                     IconButton(
@@ -298,246 +165,145 @@ class _NotificationSettingsScreenState
                     ),
                     Expanded(
                       child: Text(
-                        'Bildirishnomalar va Azon',
-                        style: Theme.of(context).textTheme.titleLarge,
+                        'Bildirishnomalar',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
                         textAlign: TextAlign.center,
                       ),
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.sync_rounded),
-                      tooltip: 'Qayta rejalashtirish',
-                      onPressed: _rescheduleAll,
-                    ),
+                    const SizedBox(width: 48),
                   ],
                 ),
               ),
 
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.all(AppSpacing.md),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.xs,
+                  ),
                   children: [
-                    // System Permission Status Card
-                    Card(
-                      elevation: 0,
-                      color: _hasPermission
-                          ? Colors.green.withOpacity(0.08)
-                          : Colors.orange.withOpacity(0.12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                        side: BorderSide(
-                          color: _hasPermission
-                              ? Colors.green.withOpacity(0.3)
-                              : Colors.orange.withOpacity(0.4),
-                        ),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Row(
-                          children: [
-                            Icon(
-                              _hasPermission
-                                  ? Icons.verified_user_rounded
-                                  : Icons.notification_important_rounded,
-                              color:
-                                  _hasPermission ? Colors.green : Colors.orange,
-                              size: 28,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    _hasPermission
-                                        ? 'Tizim bildirishnomalariga ruxsat berilgan'
-                                        : 'Bildirishnomalarga ruxsat berilmagan',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 14,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    _hasPermission
-                                        ? 'Namoz vaqtida avtomatik ovozli eslatmalar chiqadi'
-                                        : 'Azon va eslatmalar chiqishi uchun ruxsat bering',
-                                    style: const TextStyle(
-                                        fontSize: 11, color: Colors.grey),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            if (!_hasPermission && !_checkingPermission)
-                              ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 12, vertical: 8),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                ),
-                                onPressed: _requestPermission,
-                                child: const Text('Ruxsat berish',
-                                    style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold)),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-
-                    // Reschedule & Quick Test Card
-                    Card(
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(AppRadius.md)),
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                icon: const Icon(Icons.sync_rounded, size: 18),
-                                label: const Text(
-                                    'Barcha Eslatmalarni Yangilash',
-                                    style: TextStyle(fontSize: 12)),
-                                onPressed: _rescheduleAll,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: ElevatedButton.icon(
-                                icon: const Icon(Icons.timer_rounded, size: 18),
-                                label: const Text('10s Sinov',
-                                    style: TextStyle(fontSize: 12)),
-                                onPressed: () {
-                                  final firstMain = settings.mainPrayers
-                                      .firstWhere((p) => p.enabled,
-                                          orElse: () =>
-                                              settings.mainPrayers.first);
-                                  _test10SecNotification(firstMain);
-                                },
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-
                     // Global Switch Card
                     Card(
+                      elevation: 1,
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(AppRadius.md)),
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                      ),
                       child: SwitchListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 4,
+                        ),
                         title: const Text(
                           'Barcha bildirishnomalar',
                           style: TextStyle(
-                              fontWeight: FontWeight.bold, fontSize: 16),
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                            color: AppColors.textPrimary,
+                          ),
                         ),
-                        subtitle: const Text(
-                            'Ovozli va matnli eslatmalarni boshqarish'),
                         value: settings.globalEnabled,
-                        onChanged: notifier.toggleGlobal,
+                        activeColor: AppColors.primary,
+                        onChanged: (val) async {
+                          if (val) {
+                            await _ensurePermission();
+                          }
+                          notifier.toggleGlobal(val);
+                          rescheduleAllReminders(ref);
+                        },
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.lg),
+                    const SizedBox(height: AppSpacing.md),
 
                     if (settings.globalEnabled) ...[
-                      // Main Prayer Times Section
-                      const _SectionTitle('Farz namoz vaqtlari (6 vaqt)'),
+                      // Farz namoz vaqtlari
+                      const _SectionHeader('Farz namoz vaqtlari'),
                       const SizedBox(height: AppSpacing.xs),
                       for (final prayer in settings.mainPrayers)
-                        _PrayerNotificationCard(
+                        _PrayerTile(
                           prayer: prayer,
-                          isMainPrayer: true,
-                          onToggle: (v) =>
-                              notifier.toggleMainPrayer(prayer.id, v),
-                          onSoundTypePicked: (sound) {
-                            if (sound == NotificationSoundType.customDevice) {
-                              _pickCustomAudioFile(prayer, true);
-                            } else {
-                              notifier.setMainPrayerSound(prayer.id, sound);
+                          onTap: () =>
+                              _showPrayerSettingsBottomSheet(prayer, true),
+                          onToggle: (v) async {
+                            if (v) {
+                              await _ensurePermission();
                             }
+                            notifier.toggleMainPrayer(prayer.id, v);
+                            rescheduleAllReminders(ref);
                           },
-                          onCustomAudioTap: () =>
-                              _pickCustomAudioFile(prayer, true),
-                          onOffsetSecsChanged: (secs) => notifier
-                              .setMainPrayerOffsetSeconds(prayer.id, secs),
-                          onTestSound: () => _testSound(prayer),
-                          onTest10s: () => _test10SecNotification(prayer),
-                          onEditTemplates: () =>
-                              _showEditTemplatesDialog(prayer, true),
                         ),
 
-                      const SizedBox(height: AppSpacing.lg),
+                      const SizedBox(height: AppSpacing.md),
 
-                      // Nafl Prayers Section
-                      const _SectionTitle(
-                          'Nafil namoz va eslatmalar (Ishroq, Zuho, Tahajjud)'),
+                      // Nafil namozlar
+                      const _SectionHeader('Nafil va eslatmalar'),
                       const SizedBox(height: AppSpacing.xs),
                       for (final prayer in settings.naflPrayers)
-                        _PrayerNotificationCard(
+                        _PrayerTile(
                           prayer: prayer,
-                          isMainPrayer: false,
-                          onToggle: (v) =>
-                              notifier.toggleNaflPrayer(prayer.id, v),
-                          onSoundTypePicked: (sound) {
-                            if (sound == NotificationSoundType.customDevice) {
-                              _pickCustomAudioFile(prayer, false);
-                            } else {
-                              notifier.setNaflPrayerSound(prayer.id, sound);
+                          onTap: () =>
+                              _showPrayerSettingsBottomSheet(prayer, false),
+                          onToggle: (v) async {
+                            if (v) {
+                              await _ensurePermission();
                             }
+                            notifier.toggleNaflPrayer(prayer.id, v);
+                            rescheduleAllReminders(ref);
                           },
-                          onCustomAudioTap: () =>
-                              _pickCustomAudioFile(prayer, false),
-                          onOffsetSecsChanged: (secs) => notifier
-                              .setNaflPrayerOffsetSeconds(prayer.id, secs),
-                          onTestSound: () => _testSound(prayer),
-                          onTest10s: () => _test10SecNotification(prayer),
-                          onEditTemplates: () =>
-                              _showEditTemplatesDialog(prayer, false),
                         ),
 
-                      const SizedBox(height: AppSpacing.lg),
+                      const SizedBox(height: AppSpacing.md),
 
-                      // Non-Prayer Notifications Section
-                      const _SectionTitle('Ilova va Hamjamiyat xabarlari'),
+                      // App & Community Notifications
+                      const _SectionHeader('Ilova xabarlari'),
                       const SizedBox(height: AppSpacing.xs),
                       Card(
+                        elevation: 1,
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(AppRadius.md)),
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                        ),
                         child: Column(
                           children: [
                             SwitchListTile(
-                              title: const Text('Ilova yangiliklari',
-                                  style:
-                                      TextStyle(fontWeight: FontWeight.w600)),
-                              subtitle: const Text(
-                                  'Ilovaga oid muhim yangilik va yangilanishlar'),
-                              secondary: Icon(Icons.newspaper_rounded,
-                                  color: Theme.of(context).colorScheme.primary),
+                              title: const Text(
+                                'Ilova yangiliklari',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 14,
+                                ),
+                              ),
+                              secondary: const Icon(
+                                Icons.newspaper_rounded,
+                                color: AppColors.primary,
+                                size: 20,
+                              ),
                               value: settings.appNewsEnabled,
+                              activeColor: AppColors.primary,
                               onChanged: notifier.toggleAppNews,
                             ),
                             const Divider(height: 1),
                             SwitchListTile(
                               title: const Text(
-                                  'Community (Hamjamiyat) yangi postlari',
-                                  style:
-                                      TextStyle(fontWeight: FontWeight.w600)),
-                              subtitle: const Text(
-                                  'Jamiyatdagi yangi maqola va munozara eslatmalari'),
-                              secondary: Icon(Icons.groups_rounded,
-                                  color: Theme.of(context).colorScheme.primary),
+                                'Hamjamiyat (Community)',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 14,
+                                ),
+                              ),
+                              secondary: const Icon(
+                                Icons.groups_rounded,
+                                color: AppColors.primary,
+                                size: 20,
+                              ),
                               value: settings.communityPostsEnabled,
+                              activeColor: AppColors.primary,
                               onChanged: notifier.toggleCommunityPosts,
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: AppSpacing.xl),
+                      const SizedBox(height: AppSpacing.lg),
                     ],
                   ],
                 ),
@@ -550,251 +316,662 @@ class _NotificationSettingsScreenState
   }
 }
 
-class _SectionTitle extends StatelessWidget {
-  final String text;
-  const _SectionTitle(this.text);
+class _SectionHeader extends StatelessWidget {
+  final String title;
+  const _SectionHeader(this.title);
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 4),
+      padding: const EdgeInsets.only(left: 4, bottom: 2),
       child: Text(
-        text,
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: Theme.of(context).colorScheme.primary,
-            ),
+        title,
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.bold,
+          color: Theme.of(context).colorScheme.primary,
+        ),
       ),
     );
   }
 }
 
-class _PrayerNotificationCard extends StatelessWidget {
+class _PrayerTile extends StatelessWidget {
   final PrayerNotificationConfig prayer;
-  final bool isMainPrayer;
+  final VoidCallback onTap;
   final ValueChanged<bool> onToggle;
-  final ValueChanged<NotificationSoundType> onSoundTypePicked;
-  final VoidCallback onCustomAudioTap;
-  final ValueChanged<int> onOffsetSecsChanged;
-  final VoidCallback onTestSound;
-  final VoidCallback onTest10s;
-  final VoidCallback onEditTemplates;
 
-  const _PrayerNotificationCard({
+  const _PrayerTile({
     required this.prayer,
-    required this.isMainPrayer,
+    required this.onTap,
     required this.onToggle,
-    required this.onSoundTypePicked,
-    required this.onCustomAudioTap,
-    required this.onOffsetSecsChanged,
-    required this.onTestSound,
-    required this.onTest10s,
-    required this.onEditTemplates,
   });
 
-  String _getFileName(String? path) {
-    if (path == null || path.isEmpty) return 'Fayl tanlanmagan';
-    final parts = path.split('/');
-    return parts.last;
+  String get _offsetString {
+    final secs = prayer.offsetSeconds;
+    final absSecs = secs.abs();
+    final mins = absSecs ~/ 60;
+    final remSecs = absSecs % 60;
+
+    final String mStr = mins.toString().padLeft(2, '0');
+    final String sStr = remSecs.toString().padLeft(2, '0');
+    final String timeStr = '$mStr:$sStr';
+
+    if (secs == 0) return '00:00';
+    return secs < 0 ? '-$timeStr' : '+$timeStr';
   }
 
   @override
   Widget build(BuildContext context) {
-    final offsetSecs = prayer.offsetSeconds;
-    final String offsetText;
-    if (offsetSecs == 0) {
-      offsetText = '0s (Vaqtida)';
-    } else if (offsetSecs > 0) {
-      offsetText = '+$offsetSecs soniya';
-    } else {
-      offsetText = '$offsetSecs soniya';
-    }
+    final bool isSilent = prayer.sound == NotificationSoundType.silent;
 
     return Card(
-      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      margin: const EdgeInsets.only(bottom: AppSpacing.xs),
       shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md)),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Icon(
-                  prayer.enabled
-                      ? Icons.notifications_active_rounded
-                      : Icons.notifications_off_rounded,
-                  color: prayer.enabled
-                      ? Theme.of(context).colorScheme.primary
-                      : Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    prayer.name,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold, fontSize: 16),
-                  ),
-                ),
-                if (prayer.enabled) ...[
-                  IconButton(
-                    icon: const Icon(Icons.edit_note_rounded, size: 22),
-                    tooltip: 'Matnni tahrirlash',
-                    color: Theme.of(context).colorScheme.primary,
-                    onPressed: onEditTemplates,
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.volume_up_rounded, size: 20),
-                    tooltip: 'Hozir sinash',
-                    color: Theme.of(context).colorScheme.primary,
-                    onPressed: onTestSound,
-                  ),
-                ],
-                Switch(
-                  value: prayer.enabled,
-                  onChanged: onToggle,
-                ),
-              ],
-            ),
-            if (prayer.enabled) ...[
-              const Divider(height: 12),
-              // Sound selector
-              Row(
-                children: [
-                  const Text('Ovoz:',
-                      style:
-                          TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      elevation: 1,
+      child: InkWell(
+        onTap: prayer.enabled ? onTap : null,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              Icon(
+                prayer.enabled
+                    ? Icons.notifications_active_rounded
+                    : Icons.notifications_off_rounded,
+                color: prayer.enabled ? AppColors.primary : Colors.grey,
+                size: 20,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      prayer.name,
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                        color: prayer.enabled
+                            ? AppColors.textPrimary
+                            : Colors.grey,
+                      ),
+                    ),
+                    if (prayer.enabled) ...[
+                      const SizedBox(height: 4),
+                      Row(
                         children: [
-                          ChoiceChip(
-                            label: const Text('Standart',
-                                style: TextStyle(fontSize: 11)),
-                            selected: prayer.sound ==
-                                NotificationSoundType.defaultSound,
-                            onSelected: (_) => onSoundTypePicked(
-                                NotificationSoundType.defaultSound),
-                            visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                          // Sound / Silent Icon Badge
+                          _IconBadge(
+                            icon: isSilent
+                                ? Icons.volume_off_rounded
+                                : Icons.volume_up_rounded,
+                            label: isSilent ? 'Ovozsiz' : prayer.soundChipLabel,
+                            color: isSilent ? Colors.orange : AppColors.primary,
                           ),
-                          const SizedBox(width: 4),
-                          ChoiceChip(
-                            label: const Text('Azon',
-                                style: TextStyle(fontSize: 11)),
-                            selected:
-                                prayer.sound == NotificationSoundType.azaan,
-                            onSelected: (_) =>
-                                onSoundTypePicked(NotificationSoundType.azaan),
-                            visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                          const SizedBox(width: 6),
+                          // Vibration Icon Badge
+                          _IconBadge(
+                            icon: Icons.vibration_rounded,
+                            label: prayer.vibrate ? 'Tebranish' : 'Yo\'q',
+                            color: prayer.vibrate
+                                ? AppColors.primary
+                                : Colors.grey,
                           ),
-                          const SizedBox(width: 4),
-                          ChoiceChip(
-                            label: const Text('Qisqa',
-                                style: TextStyle(fontSize: 11)),
-                            selected: prayer.sound ==
-                                NotificationSoundType.shortChime,
-                            onSelected: (_) => onSoundTypePicked(
-                                NotificationSoundType.shortChime),
-                            visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                          ),
-                          const SizedBox(width: 4),
-                          ChoiceChip(
-                            label: const Text('Ovozsiz',
-                                style: TextStyle(fontSize: 11)),
-                            selected:
-                                prayer.sound == NotificationSoundType.silent,
-                            onSelected: (_) =>
-                                onSoundTypePicked(NotificationSoundType.silent),
-                            visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                          ),
-                          const SizedBox(width: 4),
-                          ChoiceChip(
-                            avatar:
-                                const Icon(Icons.folder_open_rounded, size: 14),
-                            label: Text(
-                              prayer.sound ==
-                                          NotificationSoundType.customDevice &&
-                                      prayer.customAudioName != null &&
-                                      prayer.customAudioName!.isNotEmpty
-                                  ? _getFileName(prayer.customAudioName)
-                                  : 'Fayldan',
-                              style: const TextStyle(fontSize: 11),
-                            ),
-                            selected: prayer.sound ==
-                                NotificationSoundType.customDevice,
-                            onSelected: (_) => onCustomAudioTap(),
-                            visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                          const SizedBox(width: 6),
+                          // Time Offset Icon Badge
+                          _IconBadge(
+                            icon: Icons.schedule_rounded,
+                            label: _offsetString,
+                            color: AppColors.primary,
                           ),
                         ],
                       ),
+                    ],
+                  ],
+                ),
+              ),
+              if (prayer.enabled)
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: Colors.grey,
+                  size: 18,
+                ),
+              Switch(
+                value: prayer.enabled,
+                onChanged: onToggle,
+                activeColor: AppColors.primary,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _IconBadge extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+
+  const _IconBadge({
+    required this.icon,
+    required this.label,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 11, color: color),
+          const SizedBox(width: 3),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PrayerConfigSheet extends ConsumerStatefulWidget {
+  final PrayerNotificationConfig prayer;
+  final bool isMainPrayer;
+  final VoidCallback onPickCustomAudio;
+  final VoidCallback onTestSound;
+
+  const _PrayerConfigSheet({
+    required this.prayer,
+    required this.isMainPrayer,
+    required this.onPickCustomAudio,
+    required this.onTestSound,
+  });
+
+  @override
+  ConsumerState<_PrayerConfigSheet> createState() => _PrayerConfigSheetState();
+}
+
+class _PrayerConfigSheetState extends ConsumerState<_PrayerConfigSheet> {
+  late bool _vibrate;
+  late NotificationSoundType _selectedSound;
+  late int _offsetMinutes;
+  late int _offsetSecondsRem; // 0, 15, 30, 45 (or -45..+45)
+
+  final List<int> _secOptions = [-45, -30, -15, 0, 15, 30, 45];
+
+  @override
+  void initState() {
+    super.initState();
+    _vibrate = widget.prayer.vibrate;
+    _selectedSound = widget.prayer.sound;
+
+    final totalSecs = widget.prayer.offsetSeconds;
+    _offsetMinutes = totalSecs ~/ 60;
+    _offsetSecondsRem = totalSecs % 60;
+    if (!_secOptions.contains(_offsetSecondsRem)) {
+      _offsetSecondsRem = 0;
+    }
+  }
+
+  void _updateConfig({
+    NotificationSoundType? sound,
+    bool? vibrate,
+    int? offsetMinutes,
+    int? offsetSecondsRem,
+  }) {
+    final notifier = ref.read(detailedNotificationSettingsProvider.notifier);
+    final id = widget.prayer.id;
+
+    if (sound != null) {
+      setState(() => _selectedSound = sound);
+      if (widget.isMainPrayer) {
+        notifier.setMainPrayerSound(id, sound);
+      } else {
+        notifier.setNaflPrayerSound(id, sound);
+      }
+    }
+
+    if (vibrate != null) {
+      setState(() => _vibrate = vibrate);
+      if (widget.isMainPrayer) {
+        notifier.toggleMainPrayerVibrate(id, vibrate);
+      } else {
+        notifier.toggleNaflPrayerVibrate(id, vibrate);
+      }
+    }
+
+    final newMins = offsetMinutes ?? _offsetMinutes;
+    final newSecsRem = offsetSecondsRem ?? _offsetSecondsRem;
+
+    if (offsetMinutes != null || offsetSecondsRem != null) {
+      setState(() {
+        _offsetMinutes = newMins;
+        _offsetSecondsRem = newSecsRem;
+      });
+      final totalSecs = (newMins * 60) + newSecsRem;
+      if (widget.isMainPrayer) {
+        notifier.setMainPrayerOffsetSeconds(id, totalSecs);
+      } else {
+        notifier.setNaflPrayerOffsetSeconds(id, totalSecs);
+      }
+    }
+
+    rescheduleAllReminders(ref);
+  }
+
+  String _formatTotalOffset() {
+    final totalSecs = (_offsetMinutes * 60) + _offsetSecondsRem;
+    final absSecs = totalSecs.abs();
+    final m = absSecs ~/ 60;
+    final s = absSecs % 60;
+    final mStr = m.toString().padLeft(2, '0');
+    final sStr = s.toString().padLeft(2, '0');
+    if (totalSecs == 0) return '00:00';
+    return totalSecs < 0 ? '-$mStr:$sStr' : '+$mStr:$sStr';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final currentPrayer = widget.isMainPrayer
+        ? ref
+            .watch(detailedNotificationSettingsProvider)
+            .mainPrayers
+            .firstWhere((p) => p.id == widget.prayer.id)
+        : ref
+            .watch(detailedNotificationSettingsProvider)
+            .naflPrayers
+            .firstWhere((p) => p.id == widget.prayer.id);
+
+    final bool isSilent = _selectedSound == NotificationSoundType.silent;
+
+    return Padding(
+      padding: EdgeInsets.only(
+        left: 16,
+        right: 16,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+
+          // Header: Prayer Name + Close Button
+          Row(
+            children: [
+              Text(
+                widget.prayer.name,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const Spacer(),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.close_rounded, size: 20),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+
+          // Row 1: Ovozsiz & Tebranish Icon Toggles
+          Row(
+            children: [
+              // Ovozsiz Toggle
+              Expanded(
+                child: InkWell(
+                  onTap: () {
+                    if (isSilent) {
+                      _updateConfig(sound: NotificationSoundType.azaan);
+                    } else {
+                      _updateConfig(sound: NotificationSoundType.silent);
+                    }
+                  },
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    decoration: BoxDecoration(
+                      color: isSilent
+                          ? AppColors.primary.withOpacity(0.12)
+                          : Colors.grey.shade100,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: isSilent
+                            ? AppColors.primary
+                            : Colors.grey.shade300,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          isSilent
+                              ? Icons.volume_off_rounded
+                              : Icons.volume_up_rounded,
+                          size: 16,
+                          color: isSilent
+                              ? AppColors.primary
+                              : Colors.grey.shade700,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Ovozsiz',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: isSilent
+                                ? AppColors.primary
+                                : Colors.grey.shade700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              // Tebranish Toggle
+              Expanded(
+                child: InkWell(
+                  onTap: () => _updateConfig(vibrate: !_vibrate),
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    decoration: BoxDecoration(
+                      color: _vibrate
+                          ? AppColors.primary.withOpacity(0.12)
+                          : Colors.grey.shade100,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color:
+                            _vibrate ? AppColors.primary : Colors.grey.shade300,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.vibration_rounded,
+                          size: 16,
+                          color:
+                              _vibrate ? AppColors.primary : Colors.grey.shade500,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Tebranish',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color:
+                                _vibrate ? AppColors.primary : Colors.grey.shade700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          // Row 2: Sound choices (Standart, Signal, Telefondan tanlash)
+          if (!isSilent) ...[
+            Row(
+              children: [
+                _SoundChip(
+                  title: 'Standart',
+                  icon: Icons.notifications_none_rounded,
+                  selected:
+                      _selectedSound == NotificationSoundType.defaultSound,
+                  onTap: () =>
+                      _updateConfig(sound: NotificationSoundType.defaultSound),
+                ),
+                const SizedBox(width: 6),
+                _SoundChip(
+                  title: 'Signal',
+                  icon: Icons.volume_up_rounded,
+                  selected: _selectedSound == NotificationSoundType.azaan,
+                  onTap: () =>
+                      _updateConfig(sound: NotificationSoundType.azaan),
+                ),
+                const SizedBox(width: 6),
+                _SoundChip(
+                  title: currentSoundIsCustom(currentPrayer)
+                      ? currentPrayer.soundChipLabel
+                      : 'Fayldan',
+                  icon: Icons.folder_open_rounded,
+                  selected:
+                      _selectedSound == NotificationSoundType.customDevice,
+                  onTap: () => widget.onPickCustomAudio(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+          ],
+
+          // Time Offset Header
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.schedule_rounded,
+                    size: 15,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  const SizedBox(width: 4),
+                  const Text(
+                    'Vaqtni surish',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textPrimary,
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
-              // Time offset adjuster (-+ soniyalarda)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Vaqtni sozlash (sekund):',
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                  ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.remove_circle_outline, size: 22),
-                        color: Theme.of(context).colorScheme.primary,
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () {
-                          if (prayer.offsetSeconds > -1800) {
-                            onOffsetSecsChanged(prayer.offsetSeconds - 30);
-                          }
-                        },
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .primary
-                              .withOpacity(0.08),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          offsetText,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.add_circle_outline, size: 22),
-                        color: Theme.of(context).colorScheme.primary,
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () {
-                          if (prayer.offsetSeconds < 1800) {
-                            onOffsetSecsChanged(prayer.offsetSeconds + 30);
-                          }
-                        },
-                      ),
-                    ],
-                  ),
-                ],
+              Text(
+                _formatTotalOffset(),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary,
+                ),
               ),
             ],
-          ],
+          ),
+          const SizedBox(height: 6),
+
+          // Compact 80px CupertinoPicker for Minutes & Seconds
+          Container(
+            height: 80,
+            decoration: BoxDecoration(
+              color: Colors.grey.shade50,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.grey.shade200),
+            ),
+            child: Row(
+              children: [
+                // Minutes Wheel
+                Expanded(
+                  child: CupertinoPicker(
+                    itemExtent: 28,
+                    scrollController: FixedExtentScrollController(
+                      initialItem: (_offsetMinutes + 30).clamp(0, 60),
+                    ),
+                    onSelectedItemChanged: (index) {
+                      _updateConfig(offsetMinutes: index - 30);
+                    },
+                    children: List.generate(61, (index) {
+                      final m = index - 30;
+                      final String label =
+                          m == 0 ? '0m' : (m < 0 ? '${m}m' : '+$m m');
+                      return Center(
+                        child: Text(
+                          label,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: m == _offsetMinutes
+                                ? FontWeight.bold
+                                : FontWeight.normal,
+                            color: m == _offsetMinutes
+                                ? AppColors.primary
+                                : AppColors.textPrimary,
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+                ),
+                Container(width: 1, height: 36, color: Colors.grey.shade300),
+                // Seconds Wheel
+                Expanded(
+                  child: CupertinoPicker(
+                    itemExtent: 28,
+                    scrollController: FixedExtentScrollController(
+                      initialItem:
+                          _secOptions.indexOf(_offsetSecondsRem).clamp(0, 6),
+                    ),
+                    onSelectedItemChanged: (index) {
+                      _updateConfig(offsetSecondsRem: _secOptions[index]);
+                    },
+                    children: List.generate(_secOptions.length, (index) {
+                      final s = _secOptions[index];
+                      final String label =
+                          s == 0 ? '0s' : (s < 0 ? '${s}s' : '+$s s');
+                      return Center(
+                        child: Text(
+                          label,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: s == _offsetSecondsRem
+                                ? FontWeight.bold
+                                : FontWeight.normal,
+                            color: s == _offsetSecondsRem
+                                ? AppColors.primary
+                                : AppColors.textPrimary,
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // Test sound button (silent test, no toast popup)
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                side: const BorderSide(color: AppColors.primary),
+              ),
+              icon: const Icon(Icons.play_arrow_rounded,
+                  size: 18, color: AppColors.primary),
+              label: const Text(
+                'Sinash',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary,
+                ),
+              ),
+              onPressed: widget.onTestSound,
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    );
+  }
+
+  bool currentSoundIsCustom(PrayerNotificationConfig config) {
+    return config.sound == NotificationSoundType.customDevice &&
+        config.customAudioName != null &&
+        config.customAudioName!.isNotEmpty;
+  }
+}
+
+class _SoundChip extends StatelessWidget {
+  final String title;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _SoundChip({
+    required this.title,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+          decoration: BoxDecoration(
+            color: selected
+                ? AppColors.primary.withOpacity(0.12)
+                : Colors.grey.shade100,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: selected ? AppColors.primary : Colors.grey.shade300,
+              width: selected ? 1.5 : 1.0,
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 16,
+                color: selected ? AppColors.primary : Colors.grey.shade700,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: selected ? AppColors.primary : AppColors.textPrimary,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
         ),
       ),
     );

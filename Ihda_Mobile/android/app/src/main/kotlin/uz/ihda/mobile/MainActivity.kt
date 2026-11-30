@@ -62,6 +62,7 @@ class MainActivity : FlutterActivity() {
                     val scheduledTimeMs = (call.argument<Number>("scheduledTimeMs"))?.toLong() ?: 0L
                     val soundKey = call.argument<String>("soundKey") ?: "default"
                     val customAudioPath = call.argument<String>("customAudioPath")
+                    val vibrate = call.argument<Boolean>("vibrate") ?: true
                     val targetRoute = call.argument<String>("targetRoute") ?: "/"
                     val payload = call.argument<String>("payload") ?: ""
 
@@ -72,6 +73,7 @@ class MainActivity : FlutterActivity() {
                         scheduledTimeMs = scheduledTimeMs,
                         soundKey = soundKey,
                         customAudioPath = customAudioPath,
+                        vibrate = vibrate,
                         targetRoute = targetRoute,
                         payload = payload
                     )
@@ -106,6 +108,7 @@ class MainActivity : FlutterActivity() {
                     val body = call.argument<String>("body") ?: "Sinov xabari matni"
                     val soundKey = call.argument<String>("soundKey") ?: "default"
                     val customAudioPath = call.argument<String>("customAudioPath")
+                    val vibrate = call.argument<Boolean>("vibrate") ?: true
                     val targetRoute = call.argument<String>("targetRoute") ?: "/"
                     val payload = call.argument<String>("payload") ?: ""
 
@@ -115,6 +118,7 @@ class MainActivity : FlutterActivity() {
                         putExtra("body", body)
                         putExtra("soundKey", soundKey)
                         putExtra("customAudioPath", customAudioPath)
+                        putExtra("vibrate", vibrate)
                         putExtra("targetRoute", targetRoute)
                         putExtra("payload", payload)
                     }
@@ -156,6 +160,7 @@ class MainActivity : FlutterActivity() {
             putExtra("body", alarm.body)
             putExtra("soundKey", alarm.soundKey)
             putExtra("customAudioPath", alarm.customAudioPath)
+            putExtra("vibrate", alarm.vibrate)
             putExtra("targetRoute", alarm.targetRoute)
             putExtra("payload", alarm.payload)
         }

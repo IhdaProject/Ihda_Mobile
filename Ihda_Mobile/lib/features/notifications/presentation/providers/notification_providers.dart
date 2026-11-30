@@ -45,6 +45,7 @@ class NotificationSettingsNotifier extends StateNotifier<DetailedNotificationSet
             (prefs.getInt('notif_main_${p.id}_offset') != null
                 ? prefs.getInt('notif_main_${p.id}_offset')! * 60
                 : p.offsetSeconds);
+        final vibrate = prefs.getBool('notif_main_${p.id}_vibrate') ?? p.vibrate;
 
         final titleTpl = prefs.getString('notif_main_${p.id}_title_tpl') ?? p.titleTemplate;
         final bodyTpl = prefs.getString('notif_main_${p.id}_body_tpl') ?? p.bodyTemplate;
@@ -55,6 +56,7 @@ class NotificationSettingsNotifier extends StateNotifier<DetailedNotificationSet
           sound: sound,
           customAudioName: customAudio,
           offsetSeconds: offsetSecs,
+          vibrate: vibrate,
           titleTemplate: titleTpl,
           bodyTemplate: bodyTpl,
           targetRoute: route,
@@ -76,6 +78,7 @@ class NotificationSettingsNotifier extends StateNotifier<DetailedNotificationSet
             (prefs.getInt('notif_nafl_${p.id}_offset') != null
                 ? prefs.getInt('notif_nafl_${p.id}_offset')! * 60
                 : p.offsetSeconds);
+        final vibrate = prefs.getBool('notif_nafl_${p.id}_vibrate') ?? p.vibrate;
 
         final titleTpl = prefs.getString('notif_nafl_${p.id}_title_tpl') ?? p.titleTemplate;
         final bodyTpl = prefs.getString('notif_nafl_${p.id}_body_tpl') ?? p.bodyTemplate;
@@ -86,6 +89,7 @@ class NotificationSettingsNotifier extends StateNotifier<DetailedNotificationSet
           sound: sound,
           customAudioName: customAudio,
           offsetSeconds: offsetSecs,
+          vibrate: vibrate,
           titleTemplate: titleTpl,
           bodyTemplate: bodyTpl,
           targetRoute: route,
@@ -114,6 +118,7 @@ class NotificationSettingsNotifier extends StateNotifier<DetailedNotificationSet
         }
         await prefs.setInt('notif_main_${p.id}_offset_seconds', p.offsetSeconds);
         await prefs.setInt('notif_main_${p.id}_offset', p.offsetMinutes);
+        await prefs.setBool('notif_main_${p.id}_vibrate', p.vibrate);
         if (p.titleTemplate != null) {
           await prefs.setString('notif_main_${p.id}_title_tpl', p.titleTemplate!);
         }
@@ -132,6 +137,7 @@ class NotificationSettingsNotifier extends StateNotifier<DetailedNotificationSet
         }
         await prefs.setInt('notif_nafl_${p.id}_offset_seconds', p.offsetSeconds);
         await prefs.setInt('notif_nafl_${p.id}_offset', p.offsetMinutes);
+        await prefs.setBool('notif_nafl_${p.id}_vibrate', p.vibrate);
         if (p.titleTemplate != null) {
           await prefs.setString('notif_nafl_${p.id}_title_tpl', p.titleTemplate!);
         }
@@ -151,6 +157,15 @@ class NotificationSettingsNotifier extends StateNotifier<DetailedNotificationSet
   void toggleMainPrayer(String id, bool enabled) {
     final updated = state.mainPrayers.map((p) {
       if (p.id == id) return p.copyWith(enabled: enabled);
+      return p;
+    }).toList();
+    state = state.copyWith(mainPrayers: updated);
+    _saveToPrefs();
+  }
+
+  void toggleMainPrayerVibrate(String id, bool vibrate) {
+    final updated = state.mainPrayers.map((p) {
+      if (p.id == id) return p.copyWith(vibrate: vibrate);
       return p;
     }).toList();
     state = state.copyWith(mainPrayers: updated);
@@ -197,6 +212,15 @@ class NotificationSettingsNotifier extends StateNotifier<DetailedNotificationSet
   void toggleNaflPrayer(String id, bool enabled) {
     final updated = state.naflPrayers.map((p) {
       if (p.id == id) return p.copyWith(enabled: enabled);
+      return p;
+    }).toList();
+    state = state.copyWith(naflPrayers: updated);
+    _saveToPrefs();
+  }
+
+  void toggleNaflPrayerVibrate(String id, bool vibrate) {
+    final updated = state.naflPrayers.map((p) {
+      if (p.id == id) return p.copyWith(vibrate: vibrate);
       return p;
     }).toList();
     state = state.copyWith(naflPrayers: updated);

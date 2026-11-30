@@ -11,6 +11,7 @@ abstract class NotificationDataSource {
     required DateTime scheduledTime,
     required NotificationSoundType soundType,
     String? customAudioPath,
+    bool vibrate = true,
     String targetRoute = '/',
     String payload = '',
   });
@@ -23,15 +24,7 @@ abstract class NotificationDataSource {
     required String body,
     required NotificationSoundType soundType,
     String? customAudioPath,
-    String targetRoute = '/',
-    String payload = '',
-  });
-
-  Future<void> schedule10SecondTestNotification({
-    required String title,
-    required String body,
-    required NotificationSoundType soundType,
-    String? customAudioPath,
+    bool vibrate = true,
     String targetRoute = '/',
     String payload = '',
   });

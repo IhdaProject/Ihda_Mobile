@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:vibration/vibration.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_radius.dart';
@@ -13,36 +12,17 @@ class TasbihScreen extends ConsumerWidget {
   const TasbihScreen({super.key});
 
   void _handleTap(WidgetRef ref) {
-    final count = ref.read(tasbihCountProvider) + 1;
     ref.read(tasbihCountProvider.notifier).increment();
-    
-    final limit = ref.read(tasbihLimitProvider);
+
     final isVibration = ref.read(vibrationEnabledProvider);
     final isSound = ref.read(soundEnabledProvider);
 
-    // Milestone logic (33, 66, 99)
-    final isMilestone = (limit > 0 && count % limit == 0);
-
     if (isVibration) {
-      Vibration.hasVibrator().then((hasVibrator) {
-        if (hasVibrator == true) {
-          if (isMilestone) {
-            Vibration.vibrate(duration: 100, amplitude: 255);
-          } else {
-            Vibration.vibrate(duration: 40);
-          }
-        } else {
-          HapticFeedback.lightImpact();
-        }
-      });
+      HapticFeedback.lightImpact();
     }
-    
+
     if (isSound) {
-      if (isMilestone) {
-        SystemSound.play(SystemSoundType.alert);
-      } else {
-        SystemSound.play(SystemSoundType.click);
-      }
+      SystemSound.play(SystemSoundType.click);
     }
   }
 
@@ -99,12 +79,12 @@ class TasbihScreen extends ConsumerWidget {
                     ),
                   ),
                   const Spacer(flex: 2),
-                  
+
                   // Counter Number Display
                   _TasbihCounter(count: count, limit: limit),
-                  
+
                   const Spacer(flex: 3),
-                  
+
                   // Clean, Simple, Elegant Center Button
                   Material(
                     color: Colors.transparent,
@@ -112,8 +92,8 @@ class TasbihScreen extends ConsumerWidget {
                       onTap: () => _handleTap(ref),
                       borderRadius: BorderRadius.circular(100),
                       child: Container(
-                        width: 180,
-                        height: 180,
+                        width: 190,
+                        height: 190,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: Theme.of(context).colorScheme.primary.withOpacity(0.08),
@@ -124,8 +104,8 @@ class TasbihScreen extends ConsumerWidget {
                         ),
                         child: Center(
                           child: Container(
-                            width: 150,
-                            height: 150,
+                            width: 160,
+                            height: 160,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               color: Theme.of(context).colorScheme.primary,
@@ -143,15 +123,15 @@ class TasbihScreen extends ConsumerWidget {
                                 Icon(
                                   Icons.touch_app_rounded,
                                   color: Colors.white,
-                                  size: 48,
+                                  size: 52,
                                 ),
                                 SizedBox(height: 6),
                                 Text(
                                   'Bosing',
                                   style: TextStyle(
                                     color: Colors.white,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
                                     letterSpacing: 0.5,
                                   ),
                                 ),
@@ -162,14 +142,14 @@ class TasbihScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  
+
                   const Spacer(flex: 2),
-                  
+
                   // Reset Button
                   TextButton.icon(
                     onPressed: () => ref.read(tasbihCountProvider.notifier).reset(),
                     icon: const Icon(Icons.refresh_rounded, size: 20),
-                    label: const Text('Qayta boshlash', style: TextStyle(fontSize: 14)),
+                    label: const Text('Qayta boshlash', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
                     style: TextButton.styleFrom(
                       foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
@@ -182,6 +162,7 @@ class TasbihScreen extends ConsumerWidget {
           if (isDarkMode)
             _TasbihDarkModeOverlay(
               count: count,
+              limit: limit,
               onTap: () => _handleTap(ref),
               onExit: () => ref.read(isTasbihDarkModeProvider.notifier).state = false,
             ),
@@ -222,7 +203,7 @@ class _LimitSelector extends StatelessWidget {
                 style: TextStyle(
                   color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurfaceVariant,
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                  fontSize: 12,
+                  fontSize: 13,
                 ),
               ),
             ),
@@ -241,32 +222,35 @@ class _TasbihCounter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final displayCount = (limit > 0) ? (count % limit) : count;
+
     return Column(
       children: [
         Text(
-          '$count',
+          '$displayCount',
           style: Theme.of(context).textTheme.displayLarge?.copyWith(
-                fontSize: 100,
-                fontWeight: FontWeight.w800,
+                fontSize: 110,
+                fontWeight: FontWeight.w900,
                 color: Theme.of(context).colorScheme.primary,
                 letterSpacing: -2,
               ),
         ),
-        if (limit > 0)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(AppRadius.pill),
-            ),
-            child: Text(
-              '${(count / limit).floor() + 1}-davra',
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
-                    fontWeight: FontWeight.bold,
-                  ),
-            ),
+        const SizedBox(height: 4),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(AppRadius.pill),
           ),
+          child: Text(
+            'Umumiy: $count',
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.primary,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 17,
+                ),
+          ),
+        ),
       ],
     );
   }
@@ -291,7 +275,7 @@ class _SettingToggle extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color: isActive 
+          color: isActive
               ? Theme.of(context).colorScheme.primary.withOpacity(0.1)
               : Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.5),
           borderRadius: BorderRadius.circular(12),
@@ -299,8 +283,8 @@ class _SettingToggle extends StatelessWidget {
         child: Icon(
           icon,
           size: 20,
-          color: isActive 
-              ? Theme.of(context).colorScheme.primary 
+          color: isActive
+              ? Theme.of(context).colorScheme.primary
               : Theme.of(context).colorScheme.onSurfaceVariant,
         ),
       ),
@@ -310,17 +294,21 @@ class _SettingToggle extends StatelessWidget {
 
 class _TasbihDarkModeOverlay extends StatelessWidget {
   final int count;
+  final int limit;
   final VoidCallback onTap;
   final VoidCallback onExit;
 
   const _TasbihDarkModeOverlay({
     required this.count,
+    required this.limit,
     required this.onTap,
     required this.onExit,
   });
 
   @override
   Widget build(BuildContext context) {
+    final displayCount = (limit > 0) ? (count % limit) : count;
+
     return Positioned.fill(
       child: Material(
         color: Colors.black,
@@ -347,15 +335,26 @@ class _TasbihDarkModeOverlay extends StatelessWidget {
               child: GestureDetector(
                 onTap: onTap,
                 behavior: HitTestBehavior.opaque,
-                child: Center(
-                  child: Text(
-                    '$count',
-                    style: const TextStyle(
-                      color: Colors.white12,
-                      fontSize: 80,
-                      fontWeight: FontWeight.w900,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      '$displayCount',
+                      style: const TextStyle(
+                        color: Colors.white12,
+                        fontSize: 90,
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
-                  ),
+                    Text(
+                      'Umumiy: $count',
+                      style: const TextStyle(
+                        color: Colors.white24,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
