@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:home_widget/home_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../tasbih/presentation/providers/tasbih_providers.dart';
 import '../../domain/models/finance_model.dart';
@@ -93,7 +94,6 @@ class FinanceNotifier extends StateNotifier<FinanceState> {
           .map((s) => TransactionItem.fromJson(jsonDecode(s)))
           .toList();
     } else {
-      // First install or empty dataset: start completely clean!
       txs = [];
     }
 
@@ -101,12 +101,26 @@ class FinanceNotifier extends StateNotifier<FinanceState> {
       transactions: txs,
       hasPendingSync: pending,
     );
+    _updateHomeWidget();
   }
 
   void _saveTransactions(List<TransactionItem> txs, {required bool pendingSync}) {
     final list = txs.map((t) => jsonEncode(t.toJson())).toList();
     _prefs.setStringList(_keyTransactions, list);
     _prefs.setBool(_keyPendingSync, pendingSync);
+    _updateHomeWidget();
+  }
+
+  Future<void> _updateHomeWidget() async {
+    try {
+      await HomeWidget.saveWidgetData<String>('current_balance', '${state.currentBalance.toStringAsFixed(0)} UZS');
+      await HomeWidget.saveWidgetData<String>('total_income', state.totalIncome.toStringAsFixed(0));
+      await HomeWidget.saveWidgetData<String>('total_expense', state.totalExpense.toStringAsFixed(0));
+      await HomeWidget.updateWidget(
+        androidName: 'FinanceAppWidgetProvider',
+        iOSName: 'FinanceWidget',
+      );
+    } catch (_) {}
   }
 
   void addTransaction({

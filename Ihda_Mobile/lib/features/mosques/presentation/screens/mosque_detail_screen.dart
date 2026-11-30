@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:yandex_mapkit_lite/yandex_mapkit_lite.dart' as yandex;
 
 import '../../../../app/providers/navigation_provider.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_radius.dart';
 import '../../../../app/theme/app_spacing.dart';
-import '../../../../shared/widgets/app_toast.dart';
 import '../../../../shared/widgets/design_background.dart';
 import '../../../../shared/widgets/state_widgets.dart';
 import '../../../map/presentation/screens/map_screen.dart';
@@ -58,57 +56,6 @@ class _MosqueDetailBody extends ConsumerWidget {
   final Mosque mosque;
 
   const _MosqueDetailBody({required this.mosque});
-
-  Future<void> _pickAndAddVisitDate(BuildContext context, WidgetRef ref) async {
-    final now = DateTime.now();
-    final pickedDate = await showDatePicker(
-      context: context,
-      initialDate: now,
-      firstDate: DateTime(2000),
-      lastDate: now,
-      helpText: 'Sanasini tanlang',
-      cancelText: 'Bekor',
-      confirmText: 'Tanlash',
-    );
-
-    if (pickedDate != null && context.mounted) {
-      final pickedTime = await showTimePicker(
-        context: context,
-        initialTime: TimeOfDay.now(),
-        helpText: 'Vaqtini tanlang',
-        cancelText: 'Bekor',
-        confirmText: 'Saqlash',
-      );
-
-      final visitDateTime = DateTime(
-        pickedDate.year,
-        pickedDate.month,
-        pickedDate.day,
-        pickedTime?.hour ?? 12,
-        pickedTime?.minute ?? 0,
-      );
-
-      await ref
-          .read(mosqueControllerProvider.notifier)
-          .addVisitRecord(mosque.id, visitDateTime);
-
-      if (context.mounted) {
-        showAppToast(
-          context,
-          'Tashrif sanasi saqlandi ✅',
-          icon: Icons.check_circle_rounded,
-        );
-      }
-    }
-  }
-
-  String _formatCompactDateTime(DateTime dt) {
-    try {
-      return DateFormat('d-MMM yyyy, HH:mm').format(dt);
-    } catch (_) {
-      return '${dt.day}.${dt.month}.${dt.year} ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
-    }
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -242,150 +189,77 @@ class _MosqueDetailBody extends ConsumerWidget {
 
         const SizedBox(height: AppSpacing.xl),
 
-        // 6. AT THE VERY BOTTOM: Compact & Refined Status & History Section
-        Container(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.6)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Compact Chips Row for "Sevimli" and "Borganman"
-              Row(
-                children: [
-                  // Favorite Chip
-                  InkWell(
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                    onTap: () => controller.toggleFavorite(mosque.id),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                      decoration: BoxDecoration(
-                        color: mosque.isFavorite
-                            ? theme.colorScheme.secondary.withValues(alpha: 0.15)
-                            : theme.colorScheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(AppRadius.pill),
-                        border: Border.all(
-                          color: mosque.isFavorite
-                              ? theme.colorScheme.secondary
-                              : Colors.transparent,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            mosque.isFavorite ? Icons.star_rounded : Icons.star_border_rounded,
-                            size: 18,
-                            color: mosque.isFavorite
-                                ? theme.colorScheme.secondary
-                                : theme.colorScheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            mosque.isFavorite ? 'Sevimli' : 'Sevimlilarga',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: mosque.isFavorite
-                                  ? theme.colorScheme.secondary
-                                  : theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+        // 6. CLEAN, MINIMALIST ACTION BUTTONS (Sevimli & Borganman)
+        Row(
+          children: [
+            // Favorite Button
+            Expanded(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  backgroundColor: mosque.isFavorite
+                      ? theme.colorScheme.secondary.withOpacity(0.12)
+                      : Colors.transparent,
+                  side: BorderSide(
+                    color: mosque.isFavorite
+                        ? theme.colorScheme.secondary
+                        : theme.colorScheme.outlineVariant,
                   ),
-
-                  const SizedBox(width: 8),
-
-                  // Visited Chip
-                  InkWell(
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                    onTap: () => controller.toggleVisited(mosque.id),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                      decoration: BoxDecoration(
-                        color: mosque.isVisited
-                            ? Colors.green.withValues(alpha: 0.15)
-                            : theme.colorScheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(AppRadius.pill),
-                        border: Border.all(
-                          color: mosque.isVisited ? Colors.green : Colors.transparent,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.check_circle_rounded,
-                            size: 18,
-                            color: mosque.isVisited ? Colors.green : theme.colorScheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            mosque.isVisited
-                                ? 'Borganman (${mosque.visitCount})'
-                                : 'Borganman',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: mosque.isVisited ? Colors.green : theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                ),
+                onPressed: () => controller.toggleFavorite(mosque.id),
+                icon: Icon(
+                  mosque.isFavorite ? Icons.star_rounded : Icons.star_border_rounded,
+                  size: 20,
+                  color: mosque.isFavorite
+                      ? theme.colorScheme.secondary
+                      : theme.colorScheme.onSurfaceVariant,
+                ),
+                label: Text(
+                  mosque.isFavorite ? 'Sevimlilarda' : 'Sevimlilarga',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                    color: mosque.isFavorite
+                        ? theme.colorScheme.secondary
+                        : theme.colorScheme.onSurfaceVariant,
                   ),
-
-                  const Spacer(),
-
-                  // Compact + Add Visit button
-                  IconButton(
-                    icon: const Icon(Icons.add_circle_outline_rounded, size: 20),
-                    tooltip: 'Tashrif sanasi qo\'shish',
-                    color: theme.colorScheme.primary,
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => _pickAndAddVisitDate(context, ref),
-                  ),
-                ],
+                ),
               ),
-
-              // Visit History Entries (if any)
-              if (mosque.visitDates.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                const Divider(height: 1),
-                const SizedBox(height: 6),
-                for (int i = 0; i < mosque.visitDates.length; i++) ...[
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.event_note_rounded, size: 16, color: AppColors.primary),
-                        const SizedBox(width: 8),
-                        Text(
-                          _formatCompactDateTime(mosque.visitDates[i]),
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                        ),
-                        const Spacer(),
-                        InkWell(
-                          onTap: () => controller.removeVisitRecord(mosque.id, i),
-                          child: const Padding(
-                            padding: EdgeInsets.all(2),
-                            child: Icon(Icons.close_rounded, size: 15, color: Colors.grey),
-                          ),
-                        ),
-                      ],
-                    ),
+            ),
+            const SizedBox(width: 12),
+            // Visited Button
+            Expanded(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  backgroundColor: mosque.isVisited
+                      ? Colors.green.withOpacity(0.12)
+                      : Colors.transparent,
+                  side: BorderSide(
+                    color: mosque.isVisited
+                        ? Colors.green
+                        : theme.colorScheme.outlineVariant,
                   ),
-                ],
-              ],
-            ],
-          ),
+                ),
+                onPressed: () => controller.toggleVisited(mosque.id),
+                icon: Icon(
+                  mosque.isVisited ? Icons.check_circle_rounded : Icons.check_circle_outline_rounded,
+                  size: 20,
+                  color: mosque.isVisited ? Colors.green : theme.colorScheme.onSurfaceVariant,
+                ),
+                label: Text(
+                  mosque.isVisited ? 'Borganman' : 'Bormaganman',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                    color: mosque.isVisited ? Colors.green : theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: AppSpacing.xl),
       ],
@@ -436,6 +310,8 @@ class _ScheduleRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
       child: Row(
@@ -450,14 +326,21 @@ class _ScheduleRow extends StatelessWidget {
           Expanded(
             child: Text(
               row.azon,
-              style: Theme.of(context).textTheme.bodyLarge,
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    color: isDark ? Colors.white70 : AppColors.textSecondary,
+                  ),
               textAlign: TextAlign.center,
             ),
           ),
           Expanded(
             child: Text(
-              row.iqama,
-              style: Theme.of(context).textTheme.bodyLarge,
+              row.label == 'Quyosh'
+                  ? '-'
+                  : (row.iqama.isNotEmpty ? row.iqama : '-'),
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
               textAlign: TextAlign.center,
             ),
           ),

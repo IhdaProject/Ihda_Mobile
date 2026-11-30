@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../features/mosques/presentation/screens/favorites_screen.dart';
+import '../features/mosques/presentation/screens/mosques_screen.dart';
 import '../features/map/presentation/screens/map_screen.dart';
 import '../features/notifications/presentation/providers/notification_providers.dart';
 import '../features/notifications/presentation/providers/notification_scheduler.dart';
@@ -13,9 +13,8 @@ import 'theme/app_colors.dart';
 import '../core/localization/localization_provider.dart';
 import 'providers/navigation_provider.dart';
 
-/// Owns bottom-nav state and hosts the five top-level screens, matching the
-/// real app's tab bar: Asosiy (Home), Tanlanganlar (Favorites), Joylashuv (Map),
-/// Boshqalar (More), Profil (Profile).
+/// Owns bottom-nav state and hosts the five top-level screens:
+/// Asosiy (Home), Masjidlar (Mosques), Joylashuv (Map), Boshqalar (More), Profil (Profile).
 class MainShell extends ConsumerStatefulWidget {
   const MainShell({super.key});
 
@@ -26,7 +25,7 @@ class MainShell extends ConsumerStatefulWidget {
 class _MainShellState extends ConsumerState<MainShell> {
   static const _screens = [
     HomeScreen(),
-    FavoritesScreen(),
+    MosquesScreen(),
     MapScreen(),
     MoreScreen(),
     ProfileScreen(),
@@ -60,7 +59,7 @@ class _MainShellState extends ConsumerState<MainShell> {
       );
     } else if (route == '/profile') {
       ref.read(navigationIndexProvider.notifier).state = 4;
-    } else if (route == '/favorites') {
+    } else if (route == '/mosques' || route == '/favorites') {
       ref.read(navigationIndexProvider.notifier).state = 1;
     } else if (route == '/map') {
       ref.read(navigationIndexProvider.notifier).state = 2;
@@ -101,9 +100,9 @@ class _MainShellState extends ConsumerState<MainShell> {
               label: 'home'.tr(ref),
             ),
             NavigationDestination(
-              icon: const Icon(Icons.star_border_rounded),
-              selectedIcon: const Icon(Icons.star_rounded, color: AppColors.primary),
-              label: 'favorites'.tr(ref),
+              icon: const Icon(Icons.mosque_outlined),
+              selectedIcon: const Icon(Icons.mosque_rounded, color: AppColors.primary),
+              label: 'Masjidlar',
             ),
             NavigationDestination(
               icon: const Icon(Icons.location_on_outlined),

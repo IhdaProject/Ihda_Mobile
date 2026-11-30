@@ -279,7 +279,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         // Mosques Section Header
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                          child: Text('mosques'.tr(ref), style: Theme.of(context).textTheme.titleLarge),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text('mosques'.tr(ref), style: Theme.of(context).textTheme.titleLarge),
+                              TextButton(
+                                style: TextButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  foregroundColor: Theme.of(context).colorScheme.primary,
+                                ),
+                                onPressed: () {
+                                  ref.read(navigationIndexProvider.notifier).state = 1;
+                                },
+                                child: const Text(
+                                  'Barchasi',
+                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                         const SizedBox(height: AppSpacing.xs),
 

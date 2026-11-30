@@ -4,7 +4,7 @@ import '../../../../app/theme/app_radius.dart';
 import '../../../../app/theme/app_spacing.dart';
 import '../../domain/entities/mosque.dart';
 
-/// Clean 2-column grid tile used on the Favorites and Visited screens.
+/// Clean 2-column grid tile used on the Mosques screen.
 class MosqueGridTile extends StatelessWidget {
   final Mosque mosque;
   final VoidCallback onTap;
@@ -35,27 +35,69 @@ class MosqueGridTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: Container(
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.md)),
-                ),
-                child: Center(
-                  child: Container(
-                    width: 46,
-                    height: 46,
+              child: Stack(
+                children: [
+                  Container(
+                    width: double.infinity,
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
-                      shape: BoxShape.circle,
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.md)),
                     ),
-                    child: Icon(
-                      Icons.mosque_rounded,
-                      size: 24,
-                      color: Theme.of(context).colorScheme.primary,
+                    child: Center(
+                      child: Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.mosque_rounded,
+                          size: 24,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
                     ),
                   ),
-                ),
+                  if (mosque.isFavorite || mosque.isVisited)
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (mosque.isFavorite)
+                            Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.2),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                Icons.star_rounded,
+                                size: 14,
+                                color: Theme.of(context).colorScheme.secondary,
+                              ),
+                            ),
+                          if (mosque.isFavorite && mosque.isVisited)
+                            const SizedBox(width: 4),
+                          if (mosque.isVisited)
+                            Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: BoxDecoration(
+                                color: Colors.green.withValues(alpha: 0.2),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.check_rounded,
+                                size: 14,
+                                color: Colors.green,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
               ),
             ),
             Padding(
