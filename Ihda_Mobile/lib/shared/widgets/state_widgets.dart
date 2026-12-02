@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_spacing.dart';
-import '../../app/theme/app_text_styles.dart';
 
 /// Centered spinner used for the Loading state of any data-driven screen.
 class LoadingView extends StatelessWidget {

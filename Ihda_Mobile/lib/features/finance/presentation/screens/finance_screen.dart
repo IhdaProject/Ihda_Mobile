@@ -28,6 +28,15 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
       false; // false: Balans + Kirim/Chiqimlar, true: Grafik + Taqsimot Tavsiyalari
   int _selectedChartType =
       0; // 0: Doiraviy (Category Donut), 1: Sana bo'yicha chiziqli (Date Line Chart)
+  bool _obscureNumbers = false;
+
+  String _formatAmount(num amount, {bool showCurrency = true}) {
+    if (_obscureNumbers) {
+      return showCurrency ? '•••••• UZS' : '••••••';
+    }
+    final formatted = NumberFormat('#,###', 'uz_UZ').format(amount);
+    return showCurrency ? '$formatted UZS' : formatted;
+  }
 
   void _openAddModal(BuildContext context, {required bool isExpense}) {
     showBlurredBottomSheet(
@@ -127,47 +136,63 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                         textAlign: TextAlign.center,
                       ),
                     ),
-                    if (state.hasPendingSync)
-                      InkWell(
-                        onTap: state.isSyncing ? null : _handleSync,
-                        borderRadius: BorderRadius.circular(20),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: Colors.amber.withOpacity(0.18),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                                color: Colors.amber.withOpacity(0.5)),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: Icon(
+                            _obscureNumbers ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+                            size: 22,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (state.isSyncing)
-                                const SizedBox(
-                                  width: 14,
-                                  height: 14,
-                                  child: CircularProgressIndicator(
-                                      strokeWidth: 2, color: Colors.amber),
-                                )
-                              else
-                                const Icon(Icons.cloud_upload_rounded,
-                                    color: Colors.amber, size: 16),
-                              const SizedBox(width: 4),
-                              const Text(
-                                'Sync',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.amber,
-                                ),
-                              ),
-                            ],
-                          ),
+                          tooltip: _obscureNumbers ? 'Summalarni ko\'rsatish' : 'Summalarni yashirish',
+                          onPressed: () {
+                            setState(() {
+                              _obscureNumbers = !_obscureNumbers;
+                            });
+                          },
                         ),
-                      )
-                    else
-                      const SizedBox(width: 48),
+                        if (state.hasPendingSync)
+                          InkWell(
+                            onTap: state.isSyncing ? null : _handleSync,
+                            borderRadius: BorderRadius.circular(20),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: Colors.amber.withValues(alpha: 0.18),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                    color: Colors.amber.withValues(alpha: 0.5)),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (state.isSyncing)
+                                    const SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2, color: Colors.amber),
+                                    )
+                                  else
+                                    const Icon(Icons.cloud_upload_rounded,
+                                        color: Colors.amber, size: 16),
+                                  const SizedBox(width: 4),
+                                  const Text(
+                                    'Sync',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.amber,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -265,7 +290,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                           if (!_showChartInHeader) ...[
                             // Balance Number Display
                             Text(
-                              '${currencyFormat.format(state.currentBalance)} UZS',
+                              _formatAmount(state.currentBalance),
                               style: TextStyle(
                                 fontSize: 28,
                                 fontWeight: FontWeight.bold,
@@ -351,7 +376,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                                         ),
                                         const SizedBox(height: 6),
                                         Text(
-                                          '${currencyFormat.format(state.totalIncome)} UZS',
+                                          _formatAmount(state.totalIncome),
                                           style: const TextStyle(
                                               fontSize: 13,
                                               fontWeight: FontWeight.bold),
@@ -432,7 +457,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                                         ),
                                         const SizedBox(height: 6),
                                         Text(
-                                          '${currencyFormat.format(state.totalExpense)} UZS',
+                                          _formatAmount(state.totalExpense),
                                           style: const TextStyle(
                                               fontSize: 13,
                                               fontWeight: FontWeight.bold),
@@ -527,7 +552,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                                               shape: BoxShape.circle)),
                                       const SizedBox(width: 4),
                                       Text(
-                                          '${e.key.label}: ${currencyFormat.format(e.value)}',
+                                          '${e.key.label}: ${_formatAmount(e.value)}',
                                           style: const TextStyle(fontSize: 10)),
                                     ],
                                   );
@@ -751,7 +776,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                                     ),
                                     const SizedBox(width: 8),
                                     Text(
-                                      '${t.isExpense ? '-' : '+'}${currencyFormat.format(t.amount)} UZS',
+                                      _obscureNumbers ? '••••••' : '${t.isExpense ? '-' : '+'}${currencyFormat.format(t.amount)} UZS',
                                       style: TextStyle(
                                         fontWeight: FontWeight.bold,
                                         fontSize: 13,

@@ -15,7 +15,6 @@ import '../../../location/presentation/screens/region_selection_screen.dart';
 import '../../../mosques/domain/entities/mosque.dart';
 import '../../../mosques/presentation/providers/mosque_providers.dart';
 import '../../../mosques/presentation/screens/mosque_detail_screen.dart';
-import '../../../settings/presentation/providers/settings_providers.dart';
 
 class SelectedMapTarget {
   final Point point;

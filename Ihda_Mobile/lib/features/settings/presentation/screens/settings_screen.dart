@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_spacing.dart';
+import '../../../../core/constants/app_services.dart';
 import '../../../../shared/widgets/design_background.dart';
 import '../../../../shared/widgets/blurred_bottom_sheet.dart';
 import '../../../../shared/widgets/state_widgets.dart';
@@ -106,7 +106,30 @@ class SettingsScreen extends ConsumerWidget {
                           icon: Icons.dns_rounded,
                           label: 'Domainni o\'zgartirish',
                           trailingText: settings.domain,
-                          onTap: () => _showDomainDialog(context, ref, settings.domain),
+                          onTap: () => _showDomainBottomSheet(context, ref, settings.domain),
+                        ),
+
+                        const SizedBox(height: AppSpacing.lg),
+                        _SectionHeader('Xavfsizlik va Parollar (Mini-applar)'),
+                        _SettingRow(
+                          icon: Icons.fingerprint_rounded,
+                          label: 'Biometrik autentifikatsiya',
+                          trailingText: settings.biometricsEnabled ? 'Yoqilgan' : 'O\'chirilgan',
+                          onTap: () {
+                            ref.read(settingsControllerProvider.notifier).setBiometricsEnabled(!settings.biometricsEnabled);
+                          },
+                        ),
+                        _SettingRow(
+                          icon: Icons.lock_outline_rounded,
+                          label: '6 xonali parolni o\'zgartirish',
+                          trailingText: '******',
+                          onTap: () => _showPinChangeBottomSheet(context, ref),
+                        ),
+                        _SettingRow(
+                          icon: Icons.security_rounded,
+                          label: 'Himoyalangan bo\'limlar (Mini-applar)',
+                          trailingText: '${settings.lockedMiniApps.length} ta qulflangan',
+                          onTap: () => _showLockedAppsBottomSheet(context, ref, settings),
                         ),
 
                         const SizedBox(height: AppSpacing.xxl),
@@ -342,38 +365,154 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
-  static void _showDomainDialog(BuildContext context, WidgetRef ref, String currentDomain) {
+  static void _showDomainBottomSheet(BuildContext context, WidgetRef ref, String currentDomain) {
     final controller = TextEditingController(text: currentDomain);
-    showDialog(
+    showBlurredBottomSheet(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Domainni o\'zgartirish'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(
-            hintText: 'ihda.uz',
-            labelText: 'API Domain',
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Domainni o\'zgartirish', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+              const SizedBox(height: AppSpacing.md),
+              TextField(
+                controller: controller,
+                decoration: InputDecoration(
+                  hintText: 'ihda.uz',
+                  labelText: 'API Domain',
+                  filled: true,
+                  fillColor: Theme.of(context).colorScheme.surface,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () {
+                    final domain = controller.text.trim();
+                    if (domain.isNotEmpty) {
+                      ref.read(settingsControllerProvider.notifier).setDomain(domain);
+                      Navigator.pop(context);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Domain saqlandi: $domain')),
+                      );
+                    }
+                  },
+                  child: const Text('Saqlash'),
+                ),
+              ),
+            ],
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Bekor qilish'),
+      ),
+    );
+  }
+
+  static void _showPinChangeBottomSheet(BuildContext context, WidgetRef ref) {
+    final controller = TextEditingController();
+    showBlurredBottomSheet(
+      context: context,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('6 xonali parolni o\'zgartirish', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+              const SizedBox(height: AppSpacing.md),
+              TextField(
+                controller: controller,
+                keyboardType: TextInputType.number,
+                maxLength: 6,
+                obscureText: true,
+                decoration: InputDecoration(
+                  hintText: 'Yangi 6 xonali parolni kiriting',
+                  filled: true,
+                  fillColor: Theme.of(context).colorScheme.surface,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () {
+                    final pin = controller.text.trim();
+                    if (pin.length == 6) {
+                      ref.read(settingsControllerProvider.notifier).setPinCode(pin);
+                      Navigator.pop(context);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Yangi 6 xonali parol muvaffaqiyatli saqlandi!')),
+                      );
+                    } else {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Parol aniq 6 ta raqamdan iborat bo\'lishi kerak!')),
+                      );
+                    }
+                  },
+                  child: const Text('Saqlash'),
+                ),
+              ),
+            ],
           ),
-          ElevatedButton(
-            onPressed: () {
-              final domain = controller.text.trim();
-              if (domain.isNotEmpty) {
-                ref.read(settingsControllerProvider.notifier).setDomain(domain);
-                Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Domain saqlandi: $domain')),
-                );
-              }
-            },
-            child: const Text('Saqlash'),
+        ),
+      ),
+    );
+  }
+
+  static void _showLockedAppsBottomSheet(BuildContext context, WidgetRef ref, AppSettings settings) {
+    final services = getAppServices();
+    showBlurredBottomSheet(
+      context: context,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: StatefulBuilder(
+            builder: (context, setStateModal) => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Mini-applar qulfi', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+                const SizedBox(height: AppSpacing.sm),
+                const Text('Qaysi bo\'limlarga kirish uchun parol talab qilinishini belgilang:', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                const SizedBox(height: AppSpacing.md),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 350),
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: services.length,
+                    itemBuilder: (context, index) {
+                      final service = services[index];
+                      final isLocked = settings.lockedMiniApps.contains(service.id);
+                      return SwitchListTile(
+                        title: Text(service.getLabel(ref)),
+                        secondary: Icon(service.icon, color: Theme.of(context).colorScheme.primary),
+                        value: isLocked,
+                        onChanged: (val) async {
+                          await ref.read(settingsControllerProvider.notifier).toggleMiniAppLock(service.id);
+                          setStateModal(() {});
+                        },
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Tayyor'),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ],
+        ),
       ),
     );
   }

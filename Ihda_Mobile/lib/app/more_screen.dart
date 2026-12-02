@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/constants/app_services.dart';
 import '../core/localization/localization_provider.dart';
+import '../features/settings/presentation/providers/settings_providers.dart';
 import '../shared/widgets/design_background.dart';
 import 'providers/services_provider.dart';
 import 'theme/app_colors.dart';
@@ -368,45 +369,92 @@ class _ServiceTile extends ConsumerWidget {
     final boxSize = max(58.0, 58.0 * fontScale);
     final iconSize = 28.0 * fontScale;
 
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
+    final settings = ref.watch(settingsControllerProvider).valueOrNull;
+    final isLocked = settings?.lockedMiniApps.contains(item.id) ?? false;
+
+    return Stack(
+      alignment: Alignment.center,
       children: [
-        Container(
-          width: boxSize,
-          height: boxSize,
-          decoration: BoxDecoration(
-            color: Theme.of(context)
-                .colorScheme
-                .primary
-                .withOpacity(isEditMode ? 0.2 : 0.12),
-            borderRadius: BorderRadius.circular(16),
-            border: isEditMode
-                ? Border.all(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .primary
-                        .withOpacity(0.6),
-                    width: 1.5,
-                  )
-                : null,
-          ),
-          child: Icon(
-            item.icon,
-            color: Theme.of(context).colorScheme.primary,
-            size: iconSize,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          item.getLabel(ref),
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                fontWeight: FontWeight.w600,
-                fontSize: 11.5,
+        Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: boxSize,
+              height: boxSize,
+              decoration: BoxDecoration(
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: isEditMode ? 0.2 : 0.12),
+                borderRadius: BorderRadius.circular(16),
+                border: isEditMode
+                    ? Border.all(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.6),
+                        width: 1.5,
+                      )
+                    : null,
               ),
-          textAlign: TextAlign.center,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+              child: Icon(
+                item.icon,
+                color: Theme.of(context).colorScheme.primary,
+                size: iconSize,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              item.getLabel(ref),
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 11.5,
+                  ),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
         ),
+        if (isLocked)
+          Positioned(
+            top: 2,
+            right: 4,
+            child: Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primary,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.lock_rounded,
+                size: 12,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        if (isEditMode)
+          Positioned(
+            top: 2,
+            left: 4,
+            child: GestureDetector(
+              onTap: () {
+                ref.read(settingsControllerProvider.notifier).toggleMiniAppLock(item.id);
+              },
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: isLocked ? Colors.red : Colors.grey.shade700,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  isLocked ? Icons.lock_rounded : Icons.lock_open_rounded,
+                  size: 14,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }

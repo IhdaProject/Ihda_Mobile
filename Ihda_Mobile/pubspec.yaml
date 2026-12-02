@@ -4,30 +4,30 @@ publish_to: 'none'
 version: 1.0.0+1
 
 environment:
-  sdk: '>=3.3.0 <4.0.0'
+  sdk: '>=3.13.0 <4.0.0'
 
 dependencies:
   flutter:
     sdk: flutter
-  cupertino_icons: ^1.0.6
+  cupertino_icons: ^1.0.9
 
   # State management
-  flutter_riverpod: ^2.5.1
+  flutter_riverpod: ^2.6.1
 
   # Google Fonts for dynamic font family support
-  google_fonts: ^6.2.1
+  google_fonts: ^6.3.3
 
-  # Networking (used once real backend is connected)
-  dio: ^5.4.3+1
+  # Networking
+  dio: ^5.7.0
 
   # Local persistence
-  shared_preferences: ^2.2.3
+  shared_preferences: ^2.5.5
 
-  # Opening external maps/links (Yo'nalish button, external resources)
-  url_launcher: ^6.3.0
+  # Opening external maps/links
+  url_launcher: ^6.3.2
 
   # Notifications
-  flutter_local_notifications: ^17.2.1
+  flutter_local_notifications: ^17.2.4
   timezone: ^0.9.4
   flutter_timezone: ^3.0.1
 
@@ -36,9 +36,12 @@ dependencies:
   
   # Sensors and Location for Qibla
   flutter_compass: ^0.8.0
-  geolocator: ^11.0.0
-  permission_handler: ^11.3.1
-  vibration: ^2.0.1
+  geolocator: ^11.1.0
+  permission_handler: ^11.4.0
+  vibration: ^2.1.0
+
+  # Biometric authentication
+  local_auth: ^3.0.2
 
   # Date / Hijri formatting
   intl: ^0.19.0
@@ -46,14 +49,14 @@ dependencies:
   # Image sharing and file storage
   share_plus: ^10.1.4
   path_provider: ^2.1.4
-  file_picker: ^8.0.0
-  flutter_svg: ^2.0.10
+  file_picker: ^8.3.7
+  flutter_svg: ^2.4.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^4.0.0
-  flutter_launcher_icons: ^0.13.1
+  flutter_lints: ^5.0.0
+  flutter_launcher_icons: ^0.14.4
 
 flutter_launcher_icons:
   android: "launcher_icon"
@@ -66,8 +69,3 @@ flutter:
   assets:
     - assets/app_icon.png
     - assets/app_icon.svg
-
-  # Uncomment and add real assets exported from Figma once available.
-  # assets:
-  #   - assets/images/
-  #   - assets/icons/

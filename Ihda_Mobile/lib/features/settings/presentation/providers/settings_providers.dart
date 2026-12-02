@@ -79,6 +79,23 @@ class SettingsController extends AsyncNotifier<AppSettings> {
     if (!muted.add(type)) muted.remove(type);
     await _persist(current.copyWith(mutedPrayers: muted));
   }
+
+  Future<void> toggleMiniAppLock(String serviceId) async {
+    final current = state.valueOrNull ?? const AppSettings();
+    final locked = {...current.lockedMiniApps};
+    if (!locked.add(serviceId)) locked.remove(serviceId);
+    await _persist(current.copyWith(lockedMiniApps: locked));
+  }
+
+  Future<void> setPinCode(String newPin) async {
+    final current = state.valueOrNull ?? const AppSettings();
+    await _persist(current.copyWith(pinCode: newPin));
+  }
+
+  Future<void> setBiometricsEnabled(bool enabled) async {
+    final current = state.valueOrNull ?? const AppSettings();
+    await _persist(current.copyWith(biometricsEnabled: enabled));
+  }
 }
 
 final settingsControllerProvider =

@@ -1,12 +1,10 @@
-import '../../../../shared/widgets/responsive_action_row.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_radius.dart';
 import '../../../../app/theme/app_spacing.dart';
 import '../../../../shared/widgets/design_background.dart';
+import '../../../../shared/widgets/responsive_action_row.dart';
 import '../../data/datasources/mock_important_dates_data_source.dart';
-import '../../domain/entities/important_date_item.dart';
 
 class ImportantDatesScreen extends StatefulWidget {
   const ImportantDatesScreen({super.key});

@@ -39,7 +39,6 @@ class _VisitedMosquesScreenState extends ConsumerState<VisitedMosquesScreen> {
   @override
   Widget build(BuildContext context) {
     final visitedAsync = ref.watch(visitedMosquesProvider);
-    final controller = ref.read(mosqueControllerProvider.notifier);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(

@@ -70,6 +70,9 @@ class AppSettings {
   final String domain;
   final AppFontSize fontSize;
   final String fontFamily;
+  final Set<String> lockedMiniApps;
+  final String pinCode;
+  final bool biometricsEnabled;
 
   bool get darkMode => themeMode == AppThemeMode.dark;
 
@@ -85,6 +88,9 @@ class AppSettings {
     this.domain = 'ihda.uz',
     this.fontSize = AppFontSize.medium,
     this.fontFamily = 'Roboto',
+    this.lockedMiniApps = const {},
+    this.pinCode = '123456',
+    this.biometricsEnabled = false,
   });
 
   AppSettings copyWith({
@@ -100,6 +106,9 @@ class AppSettings {
     String? domain,
     AppFontSize? fontSize,
     String? fontFamily,
+    Set<String>? lockedMiniApps,
+    String? pinCode,
+    bool? biometricsEnabled,
   }) {
     final resolvedThemeMode = darkMode != null
         ? (darkMode ? AppThemeMode.dark : AppThemeMode.light)
@@ -117,6 +126,9 @@ class AppSettings {
       domain: domain ?? this.domain,
       fontSize: fontSize ?? this.fontSize,
       fontFamily: fontFamily ?? this.fontFamily,
+      lockedMiniApps: lockedMiniApps ?? this.lockedMiniApps,
+      pinCode: pinCode ?? this.pinCode,
+      biometricsEnabled: biometricsEnabled ?? this.biometricsEnabled,
     );
   }
 }

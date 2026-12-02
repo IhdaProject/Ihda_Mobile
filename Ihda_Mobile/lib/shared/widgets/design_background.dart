@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 import '../../../app/theme/app_colors.dart';
 
@@ -21,14 +19,14 @@ class DesignBackground extends StatelessWidget {
     return Stack(
       children: [
         Positioned.fill(
-          child: Container(color: isWarning ? Colors.red.withOpacity(0.05) : Theme.of(context).scaffoldBackgroundColor),
+          child: Container(color: isWarning ? Colors.red.withValues(alpha: 0.05) : Theme.of(context).scaffoldBackgroundColor),
         ),
         Positioned(
           top: -100,
           right: -100,
           child: _CircleWave(
             size: 400,
-            color: primaryColor.withOpacity(0.05),
+            color: primaryColor.withValues(alpha: 0.05),
           ),
         ),
         if (showSecondaryWave)
@@ -37,13 +35,13 @@ class DesignBackground extends StatelessWidget {
             left: -150,
             child: _CircleWave(
               size: 500,
-              color: primaryColor.withOpacity(0.03),
+              color: primaryColor.withValues(alpha: 0.03),
             ),
           ),
         Positioned.fill(
           child: CustomPaint(
             painter: _WavePainter(
-              color: primaryColor.withOpacity(0.1),
+              color: primaryColor.withValues(alpha: 0.1),
             ),
           ),
         ),
@@ -130,7 +128,7 @@ class HeroBackground extends StatelessWidget {
               width: 250,
               height: 250,
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.1),
+                color: Colors.white.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
             ),
@@ -138,7 +136,7 @@ class HeroBackground extends StatelessWidget {
           Positioned.fill(
             child: CustomPaint(
               painter: _HeroWavePainter(
-                color: Colors.white.withOpacity(0.05),
+                color: Colors.white.withValues(alpha: 0.05),
               ),
             ),
           ),

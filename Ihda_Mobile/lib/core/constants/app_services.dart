@@ -12,8 +12,10 @@ import '../../features/qazo/presentation/screens/qazo_screen.dart';
 import '../../features/qibla/presentation/screens/qibla_screen.dart';
 import '../../features/quiz/presentation/screens/quiz_question_screen.dart';
 import '../../features/quran_courses/presentation/screens/quran_courses_screen.dart';
+import '../../features/settings/presentation/providers/settings_providers.dart';
 import '../../features/tasbih/presentation/screens/tasbih_screen.dart';
 import '../../shared/widgets/not_ready_screen.dart';
+import '../../shared/widgets/pin_lock_screen.dart';
 import '../localization/localization_provider.dart';
 
 class ServiceItem {
@@ -41,6 +43,27 @@ class ServiceItem {
   }
 
   void onTap(BuildContext context, WidgetRef ref) {
+    final settings = ref.read(settingsControllerProvider).valueOrNull;
+    final lockedApps = settings?.lockedMiniApps ?? const {'finance'};
+
+    if (lockedApps.contains(id)) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => PinLockScreen(
+            serviceTitle: getLabel(ref),
+            onUnlocked: () {
+              Navigator.of(context).pop(); // pop pin screen
+              _proceedToTarget(context, ref);
+            },
+          ),
+        ),
+      );
+    } else {
+      _proceedToTarget(context, ref);
+    }
+  }
+
+  void _proceedToTarget(BuildContext context, WidgetRef ref) {
     if (customAction != null) {
       customAction!(context);
     } else if (targetScreen != null) {
